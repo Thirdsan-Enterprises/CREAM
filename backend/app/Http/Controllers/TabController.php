@@ -133,9 +133,10 @@ class TabController extends Controller
         $this->assertOpen($user, $tab);
         $data = $request->validate([
             'payment_method' => ['required', Rule::in([
-                Sale::PAYMENT_CASH, Sale::PAYMENT_MOMO, Sale::PAYMENT_AIRTEL, Sale::PAYMENT_ACCOUNT, Sale::PAYMENT_LPO,
+                Sale::PAYMENT_CASH, Sale::PAYMENT_MOMO, Sale::PAYMENT_AIRTEL, Sale::PAYMENT_ACCOUNT, Sale::PAYMENT_LPO, Sale::PAYMENT_ROOM,
             ])],
             'customer_id' => ['nullable', 'exists:customers,id', 'required_if:payment_method,'.Sale::PAYMENT_ACCOUNT.','.Sale::PAYMENT_LPO],
+            'booking_id' => ['nullable', 'required_if:payment_method,'.Sale::PAYMENT_ROOM, 'exists:bookings,id'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'discount_note' => ['nullable', 'string', 'max:255'],
         ]);
@@ -148,10 +149,11 @@ class TabController extends Controller
             throw ValidationException::withMessages(['tab' => ['Nothing is on this tab. Cancel it instead.']]);
         }
         [$customer, $lpo, $method] = $this->lines->payer($data['payment_method'], $data['customer_id'] ?? null, $tab->store_id);
+        $booking = $this->lines->roomBooking($method, $data['booking_id'] ?? null, $tab->store_id);
         $priced = $items->map(fn (TabItem $i) => $i->only(['item_type', 'item_id', 'qty', 'unit_price', 'line_total']))->all();
         $total = (float) $items->sum('line_total');
 
-        $sale = DB::transaction(function () use ($tab, $items, $priced, $total, $discount, $data, $customer, $lpo, $method, $user) {
+        $sale = DB::transaction(function () use ($tab, $items, $priced, $total, $discount, $data, $customer, $lpo, $method, $user, $booking) {
             if ($lpo) {
                 $this->lines->assertLpoCovers($lpo, $priced);
             }
@@ -164,6 +166,7 @@ class TabController extends Controller
                 'payment_method' => $method,
                 'customer_id' => $customer?->id,
                 'customer_lpo_id' => $lpo?->id,
+                'booking_id' => $booking?->id,
                 'total' => $total - $discount,
                 'discount' => $discount,
                 'discount_note' => $discount > 0 ? trim($data['discount_note']) : null,
@@ -180,6 +183,9 @@ class TabController extends Controller
             if ($customer) {
                 $this->ledgerService->debit($customer, $total - $discount, $sale->id, $user->id,
                     "Sale #{$sale->id} (tab {$tab->label})".($lpo ? ' on LPO '.($lpo->number ?: '#'.$lpo->id) : ''));
+            }
+            if ($booking) {
+                $this->lines->chargeRoom($booking, $sale, $user->id, "Bar tab {$tab->label}");
             }
             $tab->update(['closed_at' => now(), 'sale_id' => $sale->id]);
 

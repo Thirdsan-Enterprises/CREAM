@@ -209,6 +209,35 @@ class SaleLines
     }
 
     /**
+     * A meal or drinks put on a hotel guest's room: the guest must be
+     * checked in at this branch.
+     */
+    public function roomBooking(string $method, ?int $bookingId, int $storeId): ?\App\Models\Booking
+    {
+        if ($method !== Sale::PAYMENT_ROOM) {
+            return null;
+        }
+        $booking = \App\Models\Booking::with('room')->find($bookingId);
+        if ($booking === null || $booking->store_id !== $storeId || $booking->status !== \App\Models\Booking::CHECKED_IN) {
+            throw ValidationException::withMessages(['booking_id' => ['Choose a guest who is checked in at this branch.']]);
+        }
+
+        return $booking;
+    }
+
+    /** Puts the sale on the guest's folio, to pay at check-out. */
+    public function chargeRoom(\App\Models\Booking $booking, Sale $sale, int $userId, string $what = 'Meal'): void
+    {
+        $booking->charges()->create([
+            'type' => 'sale',
+            'description' => "{$what}: sale #{$sale->id}",
+            'amount' => $sale->total,
+            'sale_id' => $sale->id,
+            'recorded_by' => $userId,
+        ]);
+    }
+
+    /**
      * An LPO pays only for what it covers (lunch, breakfast, drinks) and
      * for no more lunch plates than it includes. Packing for takeaway is
      * always allowed.

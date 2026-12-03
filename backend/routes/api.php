@@ -19,6 +19,7 @@ use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\TabController;
+use App\Http\Controllers\HotelController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\StockRequestController;
 use App\Http\Controllers\StockTransferController;
@@ -85,6 +86,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/tabs/{tab}/items/{item}/void', [TabController::class, 'voidItem']);
         Route::post('/tabs/{tab}/close', [TabController::class, 'close']);
         Route::post('/tabs/{tab}/cancel', [TabController::class, 'cancel']);
+        // Hotel front desk (branches with rooms).
+        Route::get('/hotel/board', [HotelController::class, 'board']);
+        Route::get('/hotel/summary', [HotelController::class, 'summary']);
+        Route::post('/rooms', [HotelController::class, 'storeRoom']);
+        Route::patch('/rooms/{room}', [HotelController::class, 'updateRoom']);
+        Route::get('/bookings', [HotelController::class, 'bookings']);
+        Route::post('/bookings', [HotelController::class, 'storeBooking']);
+        Route::get('/bookings/{booking}', [HotelController::class, 'showBooking']);
+        Route::post('/bookings/{booking}/check-in', [HotelController::class, 'checkIn']);
+        Route::post('/bookings/{booking}/payments', [HotelController::class, 'addPayment']);
+        Route::post('/bookings/{booking}/charges', [HotelController::class, 'addCharge']);
+        Route::post('/bookings/{booking}/check-out', [HotelController::class, 'checkOut']);
+        Route::post('/bookings/{booking}/cancel', [HotelController::class, 'cancel']);
         Route::get('/expenses', [ExpenseController::class, 'index']);
         Route::post('/expenses', [ExpenseController::class, 'store']);
         Route::post('/expenses/{expense}/void', [ExpenseController::class, 'void']);

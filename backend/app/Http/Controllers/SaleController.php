@@ -65,9 +65,10 @@ class SaleController extends Controller
         $data = $request->validate([
             'store_id' => ['nullable', 'exists:stores,id'],
             'payment_method' => ['required', Rule::in([
-                Sale::PAYMENT_CASH, Sale::PAYMENT_MOMO, Sale::PAYMENT_AIRTEL, Sale::PAYMENT_ACCOUNT, Sale::PAYMENT_LPO,
+                Sale::PAYMENT_CASH, Sale::PAYMENT_MOMO, Sale::PAYMENT_AIRTEL, Sale::PAYMENT_ACCOUNT, Sale::PAYMENT_LPO, Sale::PAYMENT_ROOM,
             ])],
             'customer_id' => ['nullable', 'exists:customers,id', 'required_if:payment_method,'.Sale::PAYMENT_ACCOUNT.','.Sale::PAYMENT_LPO],
+            'booking_id' => ['nullable', 'required_if:payment_method,'.Sale::PAYMENT_ROOM, 'exists:bookings,id'],
             'lines' => ['required', 'array', 'min:1'],
             // 'drink' is what apps sent before any item could be sold; it
             // means the same as 'item'.
@@ -98,8 +99,9 @@ class SaleController extends Controller
         }
 
         [$customer, $lpo, $method] = $this->lines->payer($data['payment_method'], $data['customer_id'] ?? null, $storeId);
+        $booking = $this->lines->roomBooking($method, $data['booking_id'] ?? null, $storeId);
 
-        $sale = DB::transaction(function () use ($data, $storeId, $user, $customer, $discount, $lpo, $method) {
+        $sale = DB::transaction(function () use ($data, $storeId, $user, $customer, $discount, $lpo, $method, $booking) {
             $this->lines->assertInStock($data['lines'], $storeId);
             [$priced, $total] = $this->lines->price($data['lines'], $storeId);
             if ($lpo) {
@@ -115,6 +117,7 @@ class SaleController extends Controller
                 'payment_method' => $method,
                 'customer_id' => $customer?->id,
                 'customer_lpo_id' => $lpo?->id,
+                'booking_id' => $booking?->id,
                 'total' => $total - $discount,
                 'discount' => $discount,
                 'discount_note' => $discount > 0 ? trim($data['discount_note']) : null,
@@ -124,6 +127,9 @@ class SaleController extends Controller
                 $sale->items()->create($line);
             }
             $this->lines->consume($priced, $storeId, $user->id, 'Sale #'.$sale->id);
+            if ($booking) {
+                $this->lines->chargeRoom($booking, $sale, $user->id);
+            }
 
             if ($customer) {
                 // What the customer pays: after any discount.
@@ -211,6 +217,9 @@ class SaleController extends Controller
                     'occurred_at' => now(),
                 ]);
             }
+
+            // A meal put on a room comes off the guest's folio.
+            \App\Models\BookingCharge::where('sale_id', $sale->id)->whereNull('voided_at')->update(['voided_at' => now()]);
 
             if ($sale->customer_id) {
                 LedgerEntry::create([

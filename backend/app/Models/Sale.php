@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['store_id', 'sold_by', 'payment_method', 'customer_id', 'customer_lpo_id', 'total', 'discount', 'discount_note', 'sold_at', 'voided_at', 'voided_by', 'void_reason'])]
+#[Fillable(['store_id', 'sold_by', 'payment_method', 'customer_id', 'customer_lpo_id', 'booking_id', 'total', 'discount', 'discount_note', 'sold_at', 'voided_at', 'voided_by', 'void_reason'])]
 class Sale extends Model
 {
     public const PAYMENT_CASH = 'cash';
@@ -20,6 +20,9 @@ class Sale extends Model
     public const PAYMENT_ACCOUNT = 'account';
 
     public const PAYMENT_LPO = 'lpo';
+
+    /** Put on a hotel guest's room, paid at check-out. */
+    public const PAYMENT_ROOM = 'room';
 
     protected function casts(): array
     {

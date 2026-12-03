@@ -39,7 +39,7 @@ class ResetTrialData extends Command
             ['What', 'Records'],
             array_map(fn ($label, $count) => [$label, $count], array_keys($plan), array_values($plan)),
         );
-        $this->line('Kept: branches, menu and kitchen stock items, re-order levels, prices, catering packages and the owner account.');
+        $this->line('Kept: branches, hotel rooms, menu and kitchen stock items, re-order levels, prices, catering packages and the owner account.');
 
         if (! $this->option('force')) {
             $this->newLine();
@@ -57,9 +57,15 @@ class ResetTrialData extends Command
 
         DB::transaction(function () {
             // Children before parents, so no foreign key is ever broken.
+            // Bar tabs and hotel folios point at sales: they go first.
+            DB::table('tab_items')->delete();
+            DB::table('tabs')->delete();
+            DB::table('booking_charges')->delete();
             DB::table('sale_items')->delete();
             DB::table('ledger_entries')->delete();
             DB::table('sales')->delete();
+            DB::table('booking_payments')->delete();
+            DB::table('bookings')->delete();
             // LPOs brought during the trial; their value was in the ledger.
             DB::table('customer_lpos')->delete();
 
@@ -100,6 +106,8 @@ class ResetTrialData extends Command
             'Sales (and their lines)' => DB::table('sales')->count(),
             'Account ledger entries' => DB::table('ledger_entries')->count(),
             'LPOs recorded' => DB::table('customer_lpos')->count(),
+            'Bar tabs' => DB::table('tabs')->count(),
+            'Hotel bookings (and their folios)' => DB::table('bookings')->count(),
             'Stock movements (balances reset to 0)' => DB::table('stock_movements')->count(),
             'Stock transfers' => DB::table('stock_transfers')->count(),
             'Branch stock requests' => DB::table('stock_requests')->count(),
