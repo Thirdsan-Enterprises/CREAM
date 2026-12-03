@@ -10,4 +10,9 @@ class DateFormatter {
 
   static String dateTime(DateTime value) =>
       _dayMonthTime.format(value.toLocal());
+
+  static final _time = DateFormat('h:mm a');
+
+  /// "8:15 PM".
+  static String time(DateTime value) => _time.format(value.toLocal());
 }

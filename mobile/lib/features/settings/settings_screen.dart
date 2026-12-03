@@ -167,6 +167,20 @@ class _StoresTabState extends ConsumerState<_StoresTab> {
               value: store.sells,
               onChanged: (_) => Navigator.pop(context, 'sells'),
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.local_bar),
+              title: const Text('Has a bar'),
+              subtitle: const Text('Tabs, and spirits by the shot.'),
+              value: store.hasBar,
+              onChanged: (_) => Navigator.pop(context, 'bar'),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.hotel),
+              title: const Text('Has hotel rooms'),
+              subtitle: const Text('Bookings, check-in and room charges.'),
+              value: store.hasRooms,
+              onChanged: (_) => Navigator.pop(context, 'rooms'),
+            ),
             if (!store.isMain)
               SwitchListTile(
                 secondary: const Icon(Icons.storefront_outlined),
@@ -186,6 +200,10 @@ class _StoresTabState extends ConsumerState<_StoresTab> {
           await repo.update(store.id, isMain: true);
         case 'sells':
           await repo.update(store.id, sells: !store.sells);
+        case 'bar':
+          await repo.update(store.id, hasBar: !store.hasBar);
+        case 'rooms':
+          await repo.update(store.id, hasRooms: !store.hasRooms);
         case 'active':
           await repo.update(store.id, isActive: !store.isActive);
       }
@@ -223,6 +241,8 @@ class _StoresTabState extends ConsumerState<_StoresTab> {
                       store.code,
                       if (store.isMain) 'Buys for everyone, sends to branches',
                       if (!store.sells) 'Does not sell',
+                      if (store.hasRooms) 'Hotel',
+                      if (store.hasBar) 'Bar',
                       if (!store.isActive) 'Closed',
                     ].join(' · '),
                   ),

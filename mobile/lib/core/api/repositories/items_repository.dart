@@ -31,10 +31,15 @@ class ItemsRepository {
     required bool tracksStock,
     bool dailyStock = false,
     List<int>? soldAt,
+    int? shotOf,
+    int? shotsPerBottle,
   }) {
     return _api.post(
       '/menu-items',
       data: {
+        // A shot: sold from a bottle's stock, this many to a bottle.
+        'portion_of_item_id': ?shotOf,
+        'portions_per_unit': ?shotsPerBottle,
         // Null: sold at every branch.
         'branches': ?soldAt,
         'item_id': ?itemId,

@@ -28,8 +28,13 @@ class PosItem {
 
   /// How many are left, for things counted on a shelf or plates counted
   /// per day; null = no limit.
-  double? get stockLeft =>
-      entry != null && entry!.tracksStock ? entry!.balance : null;
+  ///
+  /// Whole ones only: 1.88 bottles (one opened for shots) is 1 to sell.
+  double? get stockLeft {
+    final e = entry;
+    if (e == null || !e.tracksStock || e.balance == null) return null;
+    return (e.balance! + 0.0001).floorToDouble();
+  }
 
   /// Plates counted per day (lunch).
   bool get isDaily => entry?.dailyStock ?? false;

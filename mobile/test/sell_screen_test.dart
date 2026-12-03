@@ -2,6 +2,7 @@ import 'package:cream_pos/core/api/api_client.dart';
 import 'package:cream_pos/core/api/repositories/items_repository.dart';
 import 'package:cream_pos/core/api/repositories/sales_repository.dart';
 import 'package:cream_pos/core/theme/app_theme.dart';
+import 'package:cream_pos/features/sales/pos_cart.dart';
 import 'package:cream_pos/features/sales/sell_screen.dart';
 import 'package:cream_pos/shared/models/item.dart';
 import 'package:cream_pos/shared/models/sale.dart';
@@ -85,6 +86,7 @@ Future<_FakeSales> _pump(
   WidgetTester tester,
   List<MenuEntry> menu, {
   Size size = const Size(420, 900),
+  bool? hasBar,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -98,7 +100,7 @@ Future<_FakeSales> _pump(
       ],
       child: MaterialApp(
         theme: AppTheme.outletTerminal(),
-        home: const Scaffold(body: SellScreen()),
+        home: Scaffold(body: SellScreen(hasBar: hasBar)),
       ),
     ),
   );
@@ -314,5 +316,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(sales.discount, 2000);
     expect(sales.discountNote, 'Regular customer');
+  });
+
+  testWidgets('only a branch with a bar has tabs', (tester) async {
+    await _pump(tester, _townMenu);
+    expect(find.text('Tabs'), findsNothing);
+
+    await _pump(tester, _townMenu, hasBar: true);
+    expect(find.text('Tabs'), findsOneWidget);
+    await _heading(tester, 'Lunch');
+    await tester.tap(find.text('Beef'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Order (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to tab'), findsOneWidget);
+  });
+
+  test('a bottle opened for shots counts as whole bottles left', () {
+    final bottle = PosItem.menu(
+      _entry(5, 'Waragi', 'Drinks', 45000, balance: 1.88, tracks: true),
+    );
+    expect(bottle.stockLeft, 1);
   });
 }

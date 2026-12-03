@@ -36,6 +36,8 @@ class StoresRepository {
     bool? isActive,
     bool? isMain,
     bool? sells,
+    bool? hasRooms,
+    bool? hasBar,
   }) async {
     final body = await _api.patch(
       '/stores/$storeId',
@@ -44,6 +46,8 @@ class StoresRepository {
         'is_active': ?isActive,
         'is_main': ?isMain,
         'sells': ?sells,
+        'has_rooms': ?hasRooms,
+        'has_bar': ?hasBar,
       },
     );
     return Store.fromJson(body);

@@ -254,6 +254,7 @@ class _PricesTabState extends ConsumerState<PricesTab> {
   Future<void> _addToMenu(
     List<String> categories,
     List<(int, String)> branches,
+    List<Item> bottles,
   ) async {
     // The menu holds only things sold ready; kitchen stock stays with
     // procurement, so a menu item is never linked to a stock item.
@@ -265,6 +266,7 @@ class _PricesTabState extends ConsumerState<PricesTab> {
         categories: categories,
         stockItems: stockItems,
         branches: branches,
+        bottles: bottles,
       ),
     );
     if (request == null) return;
@@ -279,6 +281,8 @@ class _PricesTabState extends ConsumerState<PricesTab> {
         tracksStock: request.tracksStock,
         dailyStock: request.dailyStock,
         soldAt: request.soldAt,
+        shotOf: request.shotOf,
+        shotsPerBottle: request.shotsPerBottle,
       ),
       '${request.name ?? 'Item'} is on the menu.',
     );
@@ -382,7 +386,13 @@ class _PricesTabState extends ConsumerState<PricesTab> {
             ),
           ),
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _addToMenu(categories, branches),
+            onPressed: () => _addToMenu(categories, branches, [
+              for (final row in list.items)
+                if (row.category == 'Drinks' &&
+                    row.tracksStock &&
+                    !row.dailyStock)
+                  row.item,
+            ]),
             icon: const Icon(Icons.add),
             label: const Text('Add to menu'),
           ),
@@ -759,7 +769,13 @@ class _NewMenuItem {
     required this.tracksStock,
     this.dailyStock = false,
     this.soldAt,
+    this.shotOf,
+    this.shotsPerBottle,
   });
+
+  /// Sold by the shot from this bottle's stock.
+  final int? shotOf;
+  final int? shotsPerBottle;
 
   final int? itemId;
   final String? name;
@@ -778,11 +794,15 @@ class _AddToMenuDialog extends StatefulWidget {
     required this.categories,
     required this.stockItems,
     required this.branches,
+    this.bottles = const [],
   });
 
   final List<String> categories;
   final List<Item> stockItems;
   final List<(int, String)> branches;
+
+  /// Drinks counted by the bottle, that a shot can be sold from.
+  final List<Item> bottles;
 
   @override
   State<_AddToMenuDialog> createState() => _AddToMenuDialogState();
@@ -798,9 +818,19 @@ class _AddToMenuDialogState extends State<_AddToMenuDialog> {
   String _mode = 'daily';
   late final Set<int> _soldAt = {for (final b in widget.branches) b.$1};
   String? _error;
+  Item? _shotOf;
+  final _shots = TextEditingController(text: '25');
 
   void _submit() {
     final price = double.tryParse(_price.text);
+    final shots = int.tryParse(_shots.text);
+    if (_shotOf != null && _name.text.trim().isEmpty) {
+      _name.text = '${_shotOf!.name} (shot)';
+    }
+    if (_shotOf != null && (shots == null || shots < 2)) {
+      setState(() => _error = 'Say how many shots are in one bottle.');
+      return;
+    }
     if (_fromStock == null && _name.text.trim().isEmpty) {
       setState(() => _error = 'Enter a name.');
       return;
@@ -818,11 +848,15 @@ class _AddToMenuDialogState extends State<_AddToMenuDialog> {
       _NewMenuItem(
         itemId: _fromStock?.id,
         name: _fromStock == null ? _name.text.trim() : _fromStock!.name,
-        unit: _fromStock == null ? _unit.text.trim() : null,
+        unit: _shotOf != null
+            ? 'shot'
+            : (_fromStock == null ? _unit.text.trim() : null),
         category: _category,
         price: price,
-        tracksStock: _mode != 'none',
-        dailyStock: _mode == 'daily',
+        tracksStock: _shotOf == null && _mode != 'none',
+        dailyStock: _shotOf == null && _mode == 'daily',
+        shotOf: _shotOf?.id,
+        shotsPerBottle: _shotOf == null ? null : shots,
         soldAt: _soldAt.length == widget.branches.length
             ? null
             : _soldAt.toList(),
@@ -888,6 +922,35 @@ class _AddToMenuDialogState extends State<_AddToMenuDialog> {
                 };
               }),
             ),
+            if (_category == 'Drinks' && widget.bottles.isNotEmpty) ...[
+              DropdownButtonFormField<Item?>(
+                initialValue: _shotOf,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Sold by the shot from',
+                  helperText: 'Spirits: shots come out of the bottle stock.',
+                ),
+                items: [
+                  const DropdownMenuItem<Item?>(
+                    value: null,
+                    child: Text('No, sold as it is'),
+                  ),
+                  for (final b in widget.bottles)
+                    DropdownMenuItem<Item?>(value: b, child: Text(b.name)),
+                ],
+                onChanged: (v) => setState(() => _shotOf = v),
+              ),
+              if (_shotOf != null)
+                TextField(
+                  controller: _shots,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Shots in one bottle',
+                    helperText: 'e.g. 25 shots of 30 ml in a 750 ml bottle',
+                  ),
+                ),
+            ],
             TextField(
               controller: _price,
               keyboardType: TextInputType.number,

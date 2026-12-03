@@ -6,6 +6,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/api/repositories/customers_repository.dart';
 import '../../core/api/repositories/items_repository.dart';
 import '../../core/api/repositories/sales_repository.dart';
+import '../../core/auth/auth_session.dart';
 import '../../core/theme/app_colors.dart';
 import '../../shared/formatters/currency_formatter.dart';
 import '../../shared/models/customer.dart';
@@ -15,6 +16,7 @@ import '../customers/customers_view.dart';
 import 'menu_look.dart';
 import 'pos_cart.dart';
 import 'sale_complete.dart';
+import 'tabs.dart';
 import 'todays_plates.dart';
 
 const _paymentMethods = ['cash', 'momo', 'airtel', 'account', 'lpo'];
@@ -36,9 +38,12 @@ const _sidePanelWidth = 840.0;
 class SellScreen extends ConsumerStatefulWidget {
   /// [storeId] is only for the owner, who sells on behalf of a branch.
   /// Staff always sell for their own branch, so they leave it null.
-  const SellScreen({super.key, this.storeId});
+  const SellScreen({super.key, this.storeId, this.hasBar});
 
   final int? storeId;
+
+  /// The owner's branch has a bar (tabs); staff read it from their branch.
+  final bool? hasBar;
 
   @override
   ConsumerState<SellScreen> createState() => _SellScreenState();
@@ -170,11 +175,48 @@ class _SellScreenState extends ConsumerState<SellScreen> {
 
   bool get _hasDailyDishes => _items.any((i) => i.isDaily);
 
+  bool get _hasBar =>
+      widget.hasBar ??
+      ref.read(authSessionProvider).user?.store?.hasBar ??
+      false;
+
+  List<SaleLine> _saleLines() => [
+    for (final line in _cart.lines)
+      line.item.isPlate
+          ? SaleLine(itemType: 'plate', qty: line.qty.toDouble())
+          : SaleLine(
+              itemType: line.item.entry!.item.isDrink ? 'drink' : 'item',
+              itemId: line.item.entry!.item.id,
+              qty: line.qty.toDouble(),
+            ),
+  ];
+
+  /// The order goes on a tab (bar), to be paid when the tab is closed.
+  Future<bool> _addToTab() async {
+    final done = await addOrderToTab(
+      context,
+      ref,
+      _saleLines(),
+      storeId: widget.storeId,
+    );
+    if (done) {
+      _cart.reset();
+      _search.clear();
+      _refresh();
+    }
+    return done;
+  }
+
+  Future<void> _tabs() async {
+    await showTabs(context, storeId: widget.storeId);
+    _refresh();
+  }
+
   Future<void> _pickCustomer() async {
     final customer = await showModalBottomSheet<Customer>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => _CustomerSearchSheet(
+      builder: (context) => CustomerSearchSheet(
         storeId: widget.storeId,
         lpoOnly: _cart.paymentMethod == 'lpo',
       ),
@@ -221,16 +263,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
     }
     _cart.update(() => _cart.submitting = true);
     try {
-      final lines = <SaleLine>[
-        for (final line in _cart.lines)
-          line.item.isPlate
-              ? SaleLine(itemType: 'plate', qty: line.qty.toDouble())
-              : SaleLine(
-                  itemType: line.item.entry!.item.isDrink ? 'drink' : 'item',
-                  itemId: line.item.entry!.item.id,
-                  qty: line.qty.toDouble(),
-                ),
-      ];
+      final lines = _saleLines();
       final result = await ref
           .read(salesRepositoryProvider)
           .createSale(
@@ -310,6 +343,12 @@ class _SellScreenState extends ConsumerState<SellScreen> {
           cart: _cart,
           scrollController: scroll,
           onPickCustomer: _pickCustomer,
+          onAddToTab: _hasBar
+              ? () async {
+                  final done = await _addToTab();
+                  if (done && sheetContext.mounted) Navigator.pop(sheetContext);
+                }
+              : null,
           onSubmit: () async {
             final done = await _submit();
             if (done && sheetContext.mounted) Navigator.pop(sheetContext);
@@ -353,6 +392,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
           onAdd: _add,
           onRefresh: _refresh,
           onPlates: _hasDailyDishes ? _plates : null,
+          onTabs: _hasBar ? _tabs : null,
         );
 
         if (wide) {
@@ -366,6 +406,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                   child: OrderPanel(
                     cart: _cart,
                     onPickCustomer: _pickCustomer,
+                    onAddToTab: _hasBar ? _addToTab : null,
                     onSubmit: _submit,
                   ),
                 ),
@@ -401,6 +442,7 @@ class _MenuPane extends StatelessWidget {
     required this.onAdd,
     required this.onRefresh,
     this.onPlates,
+    this.onTabs,
   });
 
   final List<PosItem> items;
@@ -417,6 +459,9 @@ class _MenuPane extends StatelessWidget {
   /// Opens Today's plates; null where no dish is counted per day.
   final VoidCallback? onPlates;
 
+  /// Opens the bar's tabs; null where the branch has no bar.
+  final VoidCallback? onTabs;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -427,6 +472,14 @@ class _MenuPane extends StatelessWidget {
           child: Row(
             children: [
               Expanded(child: _searchField()),
+              if (onTabs != null) ...[
+                const SizedBox(width: 8),
+                FilledButton.tonalIcon(
+                  onPressed: onTabs,
+                  icon: const Icon(Icons.local_bar),
+                  label: const Text('Tabs'),
+                ),
+              ],
               if (onPlates != null) ...[
                 const SizedBox(width: 8),
                 FilledButton.tonalIcon(
@@ -836,11 +889,15 @@ class OrderPanel extends StatelessWidget {
     required this.onPickCustomer,
     required this.onSubmit,
     this.scrollController,
+    this.onAddToTab,
   });
 
   final PosCart cart;
   final VoidCallback onPickCustomer;
   final Future<void> Function() onSubmit;
+
+  /// Puts the order on a bar tab instead of charging it now.
+  final Future<void> Function()? onAddToTab;
   final ScrollController? scrollController;
 
   @override
@@ -973,6 +1030,20 @@ class OrderPanel extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
+                    if (onAddToTab != null) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          onPressed: !cart.isEmpty && !cart.submitting
+                              ? onAddToTab
+                              : null,
+                          icon: const Icon(Icons.local_bar),
+                          label: const Text('Add to tab'),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     SizedBox(
                       width: double.infinity,
                       height: 56,
@@ -1458,8 +1529,8 @@ class _AccountBox extends StatelessWidget {
   }
 }
 
-class _CustomerSearchSheet extends ConsumerStatefulWidget {
-  const _CustomerSearchSheet({this.storeId, this.lpoOnly = false});
+class CustomerSearchSheet extends ConsumerStatefulWidget {
+  const CustomerSearchSheet({this.storeId, this.lpoOnly = false});
 
   /// The branch the owner is selling for; null for staff.
   final int? storeId;
@@ -1468,11 +1539,11 @@ class _CustomerSearchSheet extends ConsumerStatefulWidget {
   final bool lpoOnly;
 
   @override
-  ConsumerState<_CustomerSearchSheet> createState() =>
-      _CustomerSearchSheetState();
+  ConsumerState<CustomerSearchSheet> createState() =>
+      CustomerSearchSheetState();
 }
 
-class _CustomerSearchSheetState extends ConsumerState<_CustomerSearchSheet> {
+class CustomerSearchSheetState extends ConsumerState<CustomerSearchSheet> {
   final _controller = TextEditingController();
   List<Customer> _results = [];
   bool _searching = false;

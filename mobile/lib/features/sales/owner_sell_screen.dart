@@ -92,7 +92,14 @@ class _OwnerSellScreenState extends ConsumerState<OwnerSellScreen> {
                         )
                       // A new SellScreen per branch, so an order for one
                       // branch is never carried over to another.
-                      : SellScreen(key: ValueKey(_storeId), storeId: _storeId),
+                      : SellScreen(
+                          key: ValueKey(_storeId),
+                          storeId: _storeId,
+                          hasBar: stores
+                              .where((s) => s.id == _storeId)
+                              .firstOrNull
+                              ?.hasBar,
+                        ),
                 ),
               ],
             );

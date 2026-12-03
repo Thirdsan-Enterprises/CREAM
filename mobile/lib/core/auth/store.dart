@@ -6,6 +6,8 @@ class Store {
     required this.isMain,
     required this.isActive,
     this.sells = true,
+    this.hasRooms = false,
+    this.hasBar = false,
   });
 
   factory Store.fromJson(Map<String, dynamic> json) => Store(
@@ -15,6 +17,8 @@ class Store {
     isMain: json['is_main'] as bool? ?? false,
     isActive: json['is_active'] as bool? ?? true,
     sells: json['sells'] as bool? ?? true,
+    hasRooms: json['has_rooms'] as bool? ?? false,
+    hasBar: json['has_bar'] as bool? ?? false,
   );
 
   final int id;
@@ -25,4 +29,10 @@ class Store {
 
   /// False for a procurement unit of its own that only buys and sends.
   final bool sells;
+
+  /// Hotel rooms (bookings, check-in, room charges) at this branch.
+  final bool hasRooms;
+
+  /// A bar: spirits by the shot and open tabs.
+  final bool hasBar;
 }
