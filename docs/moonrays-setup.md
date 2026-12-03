@@ -14,9 +14,21 @@ sales, stock and customers are separate.
 | Bar (Ntinda) | Open tabs, spirits by the bottle and by the shot from one stock |
 | Everything else | The same Sell screen, stock, procurement, accounts and LPOs, reports, receipts and Bluetooth printing as Cream |
 
-Kabale Kigongi is the procurement (main) branch until the client confirms;
-the owner changes it in **Settings > Branches**, where each branch's
-**Has a bar** and **Has hotel rooms** switches are too.
+**Every branch buys and keeps its own stock** (`STOCK_MODE=per_branch`, the
+default on a Moon Rays server): there is no main store and nothing is sent
+between branches. The owner records stock for each branch (Stocking >
+Purchase, "Bought for which branch") and sets every price, from a computer
+(the browser version) or a phone. Branch staff sell and see their own
+branch's stock. Each branch's **Has a bar** and **Has hotel rooms**
+switches are in **Settings > Branches**.
+
+**Sample menu:** the server starts with a general menu at SAMPLE prices
+(breakfast, lunch, snacks, drinks and beers everywhere; spirits and wine by
+the bottle and the shot or glass at Ntinda; room service and 11 rooms at
+Kigongi) and a kitchen stock list. Change prices in Settings > Prices &
+menu and rooms in Hotel > Rooms & rates once the client confirms.
+
+**Logo and brand:** docs/branding/moonrays (logo, lockups on dark and light).
 
 ## 1. The server (once)
 
@@ -39,9 +51,9 @@ with one client's hosting never stops the other.
    then `php artisan key:generate --force`.
 4. Run **Actions > Moon Rays · Deploy > Run workflow**. It uploads the
    code, migrates the database and builds the browser version at `/app`.
-5. On the server: `php artisan db:seed --force` creates the four branches
-   and the owner account (phone `0700000000`, password `password`: change
-   it at first sign-in).
+5. On the server: `php artisan db:seed --force` creates the four branches,
+   the owner account (phone `0700000000`, password `password`: change it
+   at first sign-in) and the sample menu, bar, room service and rooms.
 6. To deploy Moon Rays on every merge from then on, add the repository
    variable `MOONRAYS_DEPLOY` = `true`.
 
@@ -56,8 +68,8 @@ with one client's hosting never stops the other.
 
 ## 3. Before go-live (with the client's details)
 
-- Menu and prices per branch (Settings > Prices & menu), including spirits
-  sold by the shot at Ntinda ("Sold by the shot from", shots per bottle).
+- Replace the sample prices with the client's (Settings > Prices & menu),
+  including spirits by the shot at Ntinda.
 - Rooms and rates at Kigongi (Hotel > Rooms & rates).
-- Staff accounts per branch; which branch buys for the others.
-- The chosen icon (concepts were shared for the client to pick).
+- Staff accounts per branch (Settings > Users).
+- Each branch's opening stock (Stocking > Purchase, per branch).
