@@ -76,6 +76,12 @@ return [
     'business_timezone' => env('BUSINESS_TIMEZONE', 'Africa/Kampala'),
 
     /*
+    | Which client this server is for (cream, moonrays). Decides what a fresh
+    | database is seeded with: the client's branches and starting setup.
+    */
+    'brand' => env('APP_BRAND', 'cream'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
