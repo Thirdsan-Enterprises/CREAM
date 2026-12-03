@@ -49,6 +49,13 @@ jobs:
           flutter pub get
           flutter build web --release --base-href /app/ \
             --dart-define=BRAND=moonrays --dart-define=API_BASE_URL=/api
+          # Moon Rays' name, colours and icons when installed from the browser.
+          cp web-brands/moonrays/icons/* build/web/icons/
+          cp web-brands/moonrays/manifest.json web-brands/moonrays/favicon.png build/web/
+          sed -i -e 's#<title>Cream POS</title>#<title>Moon Rays POS</title>#' \
+            -e 's#content="Cream"#content="Moon Rays"#' \
+            -e 's#Cream Restaurant &amp; Catering Services#Moon Rays Hotel, Restaurants \&amp; Bar#' \
+            -e 's#content="\#1A1A1A"#content="\#121A2B"#' build/web/index.html
           rm -rf ../backend/public/app
           cp -r build/web ../backend/public/app
 

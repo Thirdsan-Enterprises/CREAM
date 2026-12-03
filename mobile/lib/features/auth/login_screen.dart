@@ -62,98 +62,115 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Theme(
       data: AppTheme.backOffice(),
       child: Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _Brandmark(),
-                    const SizedBox(height: 40),
-                    Form(
-                      key: _formKey,
-                      child: Column(
-                        children: [
-                          TextFormField(
-                            controller: _phoneController,
-                            keyboardType: TextInputType.phone,
-                            style: const TextStyle(color: AppColors.cream),
-                            decoration: const InputDecoration(
-                              labelText: 'Phone number',
+        // A night sky: the brand's dark at the top deepening to black.
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: isMoonRays
+                  ? [Color(0xFF22305A), Color(0xFF0E1526)]
+                  : [Color(0xFF262626), Color(0xFF0B0B0B)],
+            ),
+          ),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 24,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _Brandmark(),
+                      const SizedBox(height: 40),
+                      Form(
+                        key: _formKey,
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: _phoneController,
+                              keyboardType: TextInputType.phone,
+                              style: const TextStyle(color: AppColors.cream),
+                              decoration: const InputDecoration(
+                                labelText: 'Phone number',
+                              ),
+                              validator: (value) =>
+                                  (value == null || value.trim().isEmpty)
+                                  ? 'Phone number is required'
+                                  : null,
                             ),
-                            validator: (value) =>
-                                (value == null || value.trim().isEmpty)
-                                ? 'Phone number is required'
-                                : null,
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            controller: _passwordController,
-                            obscureText: _obscure,
-                            style: const TextStyle(color: AppColors.cream),
-                            decoration: InputDecoration(
-                              labelText: 'Password',
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _obscure
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  color: AppColors.creamDark,
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: _obscure,
+                              style: const TextStyle(color: AppColors.cream),
+                              decoration: InputDecoration(
+                                labelText: 'Password',
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscure
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    color: AppColors.creamDark,
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _obscure = !_obscure),
                                 ),
-                                onPressed: () =>
-                                    setState(() => _obscure = !_obscure),
+                              ),
+                              validator: (value) =>
+                                  (value == null || value.isEmpty)
+                                  ? 'Password is required'
+                                  : null,
+                              onFieldSubmitted: (_) => _submit(),
+                            ),
+                            if (_error != null) ...[
+                              const SizedBox(height: 16),
+                              Text(
+                                _error!,
+                                style: const TextStyle(
+                                  color: Color(0xFFE07A64),
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                            const SizedBox(height: 28),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton(
+                                onPressed: _submitting ? null : _submit,
+                                child: _submitting
+                                    ? const SizedBox(
+                                        height: 20,
+                                        width: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.charcoal,
+                                        ),
+                                      )
+                                    : const Text('Sign in'),
                               ),
                             ),
-                            validator: (value) =>
-                                (value == null || value.isEmpty)
-                                ? 'Password is required'
-                                : null,
-                            onFieldSubmitted: (_) => _submit(),
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 16),
-                            Text(
-                              _error!,
-                              style: const TextStyle(color: Color(0xFFE07A64)),
-                              textAlign: TextAlign.center,
+                            const SizedBox(height: 12),
+                            TextButton(
+                              onPressed: () => showModalBottomSheet<void>(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: AppColors.charcoal,
+                                builder: (_) => const _ConnectionCheckSheet(),
+                              ),
+                              child: const Text(
+                                'Trouble signing in? Check this phone',
+                              ),
                             ),
                           ],
-                          const SizedBox(height: 28),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton(
-                              onPressed: _submitting ? null : _submit,
-                              child: _submitting
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppColors.charcoal,
-                                      ),
-                                    )
-                                  : const Text('Sign in'),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          TextButton(
-                            onPressed: () => showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: AppColors.charcoal,
-                              builder: (_) => const _ConnectionCheckSheet(),
-                            ),
-                            child: const Text(
-                              'Trouble signing in? Check this phone',
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -171,22 +188,38 @@ class _Brandmark extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
-          width: 84,
-          height: 84,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.gold, width: 1.5),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: isMoonRays
-              ? Image.asset(Brand.current.iconAsset, fit: BoxFit.cover)
-              : const Icon(
-                  Icons.restaurant_menu,
-                  color: AppColors.gold,
-                  size: 38,
+        if (isMoonRays)
+          // The full mark, glowing like the moon in it.
+          Container(
+            width: 112,
+            height: 112,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.gold.withValues(alpha: 0.28),
+                  blurRadius: 36,
+                  spreadRadius: 2,
                 ),
-        ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset(Brand.current.iconAsset, fit: BoxFit.cover),
+          )
+        else
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.gold, width: 1.5),
+            ),
+            child: const Icon(
+              Icons.restaurant_menu,
+              color: AppColors.gold,
+              size: 38,
+            ),
+          ),
         const SizedBox(height: 12),
         if (Brand.current.monogram.isNotEmpty)
           Text(

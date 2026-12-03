@@ -51,59 +51,103 @@ class _BackOfficeHomeScreenState extends ConsumerState<BackOfficeHomeScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(authSessionProvider).user;
 
+    void open(int index, {required bool fromDrawer}) {
+      setState(() {
+        _sectionIndex = index;
+        _visits++;
+      });
+      if (fromDrawer) Navigator.of(context).pop();
+    }
+
+    Widget menu({required bool permanent}) => NavigationDrawer(
+      selectedIndex: _sectionIndex,
+      onDestinationSelected: (index) => open(index, fromDrawer: !permanent),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 16, 20),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.asset(
+                  Brand.current.iconAsset,
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      Brand.current.shortName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                    Text(
+                      user?.name ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (final section in _sections)
+          NavigationDrawerDestination(
+            icon: Icon(section.$2),
+            label: Text(section.$1),
+          ),
+      ],
+    );
+
+    // Only the open section is built, so every visit starts with fresh
+    // figures. An IndexedStack kept all of them alive from app start, so
+    // the Dashboard still said "Re-Order" after stock had been bought.
+    final body = KeyedSubtree(
+      key: ValueKey('section-$_sectionIndex-$_visits'),
+      child: _sections[_sectionIndex].$3,
+    );
+
     return Theme(
       data: AppTheme.backOffice(),
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(_sections[_sectionIndex].$1),
-          actions: [
-            const _StoreSwitcher(),
-            IconButton(
-              icon: const Icon(Icons.logout),
-              onPressed: () => ref.read(authSessionProvider.notifier).logout(),
+      // On a computer (the owner's browser) the menu stays open beside the
+      // page; on a phone it is a drawer.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 1000;
+          return Scaffold(
+            appBar: AppBar(
+              automaticallyImplyLeading: !wide,
+              title: Text(_sections[_sectionIndex].$1),
+              actions: [
+                const _StoreSwitcher(),
+                IconButton(
+                  tooltip: 'Sign out',
+                  icon: const Icon(Icons.logout),
+                  onPressed: () =>
+                      ref.read(authSessionProvider.notifier).logout(),
+                ),
+              ],
             ),
-          ],
-        ),
-        drawer: NavigationDrawer(
-          selectedIndex: _sectionIndex,
-          onDestinationSelected: (index) {
-            setState(() {
-              _sectionIndex = index;
-              _visits++;
-            });
-            Navigator.of(context).pop();
-          },
-          children: [
-            DrawerHeader(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Text(
-                    Brand.current.shortName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 24,
-                    ),
-                  ),
-                  Text(user?.name ?? ''),
-                ],
-              ),
-            ),
-            for (final section in _sections)
-              NavigationDrawerDestination(
-                icon: Icon(section.$2),
-                label: Text(section.$1),
-              ),
-          ],
-        ),
-        // Only the open section is built, so every visit starts with fresh
-        // figures. An IndexedStack kept all of them alive from app start, so
-        // the Dashboard still said "Re-Order" after stock had been bought.
-        body: KeyedSubtree(
-          key: ValueKey('section-$_sectionIndex-$_visits'),
-          child: _sections[_sectionIndex].$3,
-        ),
+            drawer: wide ? null : menu(permanent: false),
+            body: wide
+                ? Row(
+                    children: [
+                      SizedBox(width: 280, child: menu(permanent: true)),
+                      Expanded(child: body),
+                    ],
+                  )
+                : body,
+          );
+        },
       ),
     );
   }
