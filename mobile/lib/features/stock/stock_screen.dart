@@ -19,6 +19,8 @@ class StockScreen extends ConsumerWidget {
     // The procurement unit buys for itself; branches ask it for stock.
     final isProcurement =
         user?.role == UserRole.storekeeper || (user?.store?.isMain ?? false);
+    // Each branch keeps its own stock: nothing comes in from elsewhere.
+    if (user?.perBranchStock ?? false) return const _BalancesTab();
 
     return DefaultTabController(
       length: isProcurement ? 2 : 3,

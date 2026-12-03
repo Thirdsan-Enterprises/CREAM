@@ -35,7 +35,7 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'user' => $user->load('store'),
+            'user' => self::withApp($user->load('store')),
         ]);
     }
 
@@ -48,6 +48,18 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
-        return $request->user()->load('store');
+        return self::withApp($request->user()->load('store'));
+    }
+
+    /** How this server runs, for the app to adapt its screens. */
+    private static function withApp(User $user): array
+    {
+        return [
+            ...$user->toArray(),
+            'app' => [
+                'brand' => config('app.brand'),
+                'stock_mode' => config('app.stock_mode'),
+            ],
+        ];
     }
 }

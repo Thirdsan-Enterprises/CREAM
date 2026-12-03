@@ -70,6 +70,11 @@ class StockRequestController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
+        if (\App\Models\Store::stockPerBranch()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['store_id' => [
+                'Each branch buys and keeps its own stock here: there is nothing to send between branches.',
+            ]]);
+        }
         $data = $request->validate([
             'store_id' => ['nullable', 'exists:stores,id'],
             'items' => ['required', 'array', 'min:1'],

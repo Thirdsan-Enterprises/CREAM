@@ -10,9 +10,9 @@ use Illuminate\Database\Seeder;
 /**
  * Moon Rays Hotel & Restaurants: four branches. Safe to run again.
  *
- * Kabale Kigongi is the procurement (main) branch until the client
- * confirms; the owner changes it in Settings > Branches. The menu and
- * prices are loaded once the client sends them.
+ * Every branch buys and keeps its own stock (STOCK_MODE per_branch): no
+ * main store, no transfers. The owner records stock and sets prices for
+ * all branches.
  */
 class MoonRaysSeeder extends Seeder
 {
@@ -29,8 +29,8 @@ class MoonRaysSeeder extends Seeder
         foreach (self::BRANCHES as [$code, $name, $main, $rooms, $bar]) {
             Store::firstOrCreate(['code' => $code], [
                 'name' => $name,
-                // Every branch sells; the main one also buys for the others.
-                'is_main' => $main && ! Store::where('is_main', true)->exists(),
+                // Every branch buys and keeps its own stock: no main store.
+                'is_main' => false,
                 'sells' => true,
                 'has_rooms' => $rooms,
                 'has_bar' => $bar,

@@ -54,6 +54,11 @@ class StockTransferController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
+        if (\App\Models\Store::stockPerBranch()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['store_id' => [
+                'Each branch buys and keeps its own stock here: there is nothing to send between branches.',
+            ]]);
+        }
 
         $data = $request->validate([
             'to_store_id' => ['required', 'exists:stores,id', 'different:from_store_id'],

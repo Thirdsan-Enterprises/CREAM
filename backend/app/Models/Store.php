@@ -27,6 +27,12 @@ class Store extends Model
         ];
     }
 
+    /** Every branch buys and holds its own stock (no transfers). */
+    public static function stockPerBranch(): bool
+    {
+        return config('app.stock_mode') === 'per_branch';
+    }
+
     /** The procurement unit: buys for everyone and sends to the branches. */
     public static function main(): ?self
     {

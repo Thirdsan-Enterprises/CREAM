@@ -136,6 +136,8 @@ class _StoresTabState extends ConsumerState<_StoresTab> {
   /// Branch settings: which store is the procurement unit, whether it
   /// sells, and closing a branch.
   Future<void> _editStore(Store store) async {
+    final perBranch =
+        ref.read(authSessionProvider).user?.perBranchStock ?? false;
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
@@ -148,7 +150,7 @@ class _StoresTabState extends ConsumerState<_StoresTab> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
-            if (!store.isMain)
+            if (!store.isMain && !perBranch)
               ListTile(
                 leading: const Icon(Icons.local_shipping_outlined),
                 title: const Text('Make this the procurement unit'),

@@ -204,47 +204,40 @@ String _movementLabel(String type) => switch (type) {
   _ => type,
 };
 
-class StockingScreen extends StatelessWidget {
+class StockingScreen extends ConsumerWidget {
   const StockingScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Where each branch keeps its own stock there is nothing to send or
+    // ask for between branches.
+    final perBranch =
+        ref.watch(authSessionProvider).user?.perBranchStock ?? false;
+    final tabs = <(String, Widget)>[
+      ("Today's plates", const _PlatesTab()),
+      if (!perBranch) ('Requests', const ProcurementRequestsTab()),
+      ('Purchase', const _PurchaseTab()),
+      ('Purchases ledger', const PurchasesLedgerTab()),
+      if (!perBranch) ('Send to branch', const _TransferTab()),
+      if (!perBranch) ('Transfers', const TransfersListTab()),
+      ('Branch stock', const BranchStockTab()),
+      ('Items', const KitchenItemsTab()),
+      ('History', const _HistoryTab()),
+    ];
     return DefaultTabController(
-      length: 9,
+      length: tabs.length,
       child: Column(
         children: [
           Material(
             color: Theme.of(context).scaffoldBackgroundColor,
-            child: const TabBar(
+            child: TabBar(
               isScrollable: true,
               tabAlignment: TabAlignment.start,
-              tabs: [
-                Tab(text: "Today's plates"),
-                Tab(text: 'Requests'),
-                Tab(text: 'Purchase'),
-                Tab(text: 'Purchases ledger'),
-                Tab(text: 'Send to branch'),
-                Tab(text: 'Transfers'),
-                Tab(text: 'Branch stock'),
-                Tab(text: 'Items'),
-                Tab(text: 'History'),
-              ],
+              tabs: [for (final (label, _) in tabs) Tab(text: label)],
             ),
           ),
-          const Expanded(
-            child: TabBarView(
-              children: [
-                _PlatesTab(),
-                ProcurementRequestsTab(),
-                _PurchaseTab(),
-                PurchasesLedgerTab(),
-                _TransferTab(),
-                TransfersListTab(),
-                BranchStockTab(),
-                KitchenItemsTab(),
-                _HistoryTab(),
-              ],
-            ),
+          Expanded(
+            child: TabBarView(children: [for (final (_, view) in tabs) view]),
           ),
         ],
       ),
@@ -341,6 +334,9 @@ class _PurchaseTabState extends ConsumerState<_PurchaseTab> {
   Store? _mainStore;
   List<Store> _stores = [];
   Store? _drinkStore;
+
+  /// Every branch buys its own stock: choose the branch for any item.
+  bool _perBranch = false;
   Item? _selectedItem;
   final _qtyController = TextEditingController();
   final _noteController = TextEditingController();
@@ -359,12 +355,17 @@ class _PurchaseTabState extends ConsumerState<_PurchaseTab> {
         .read(itemsRepositoryProvider)
         .items(withDrinks: true);
     final stores = await ref.read(storesRepositoryProvider).all();
-    final main = stores.firstWhere((s) => s.isMain);
+    final user = ref.read(authSessionProvider).user;
+    // Without a main store (each branch keeps its own) the first branch
+    // stands in until one is chosen.
+    final main =
+        stores.where((s) => s.isMain).firstOrNull ??
+        stores.where((s) => s.isActive).first;
     if (!mounted) return;
     setState(() {
+      _perBranch = user?.perBranchStock ?? false;
       _items = items;
       _mainStore = main;
-      final user = ref.read(authSessionProvider).user;
       final active = stores.where((s) => s.isActive).toList();
       // The owner can buy drinks for any branch; everyone else only for
       // their own (the server enforces this too).
@@ -398,7 +399,7 @@ class _PurchaseTabState extends ConsumerState<_PurchaseTab> {
   /// Food is bought at the main store only; drinks are bought at whichever
   /// branch is stocking them.
   Store _storeFor(Item item, Store mainStore) =>
-      item.isDrink ? (_drinkStore ?? mainStore) : mainStore;
+      item.isDrink || _perBranch ? (_drinkStore ?? mainStore) : mainStore;
 
   void _say(String message) {
     ScaffoldMessenger.of(
@@ -522,7 +523,7 @@ class _PurchaseTabState extends ConsumerState<_PurchaseTab> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (_selectedItem?.isDrink ?? false)
+              if (_perBranch || (_selectedItem?.isDrink ?? false))
                 DropdownButtonFormField<Store>(
                   initialValue: _drinkStore,
                   decoration: const InputDecoration(
@@ -623,7 +624,7 @@ class _TransferTabState extends ConsumerState<_TransferTab> {
   Future<void> _load() async {
     final allItems = await ref.read(itemsRepositoryProvider).items();
     final stores = await ref.read(storesRepositoryProvider).all();
-    final kira = stores.firstWhere((s) => s.isMain);
+    final kira = stores.where((s) => s.isMain).firstOrNull ?? stores.first;
     final statuses = await ref
         .read(stockRepositoryProvider)
         .status(storeId: kira.id);

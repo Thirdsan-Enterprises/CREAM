@@ -26,6 +26,7 @@ class User {
     required this.storeId,
     this.store,
     this.canRecordExpenses = false,
+    this.perBranchStock = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -38,6 +39,8 @@ class User {
         ? Store.fromJson(json['store'] as Map<String, dynamic>)
         : null,
     canRecordExpenses: json['can_record_expenses'] as bool? ?? false,
+    perBranchStock:
+        (json['app'] as Map<String, dynamic>?)?['stock_mode'] == 'per_branch',
   );
 
   final int id;
@@ -49,6 +52,10 @@ class User {
 
   /// Allowed by the owner to record expenses paid from takings.
   final bool canRecordExpenses;
+
+  /// The server runs every branch on its own stock: no main store, no
+  /// transfers or requests (Moon Rays).
+  final bool perBranchStock;
 
   bool get isAdmin => role == UserRole.admin;
 

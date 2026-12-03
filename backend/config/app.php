@@ -82,6 +82,13 @@ return [
     'brand' => env('APP_BRAND', 'cream'),
 
     /*
+    | How stock moves. central: a main store buys and sends to the branches
+    | (Cream). per_branch: every branch buys and holds its own stock, no
+    | transfers (Moon Rays).
+    */
+    'stock_mode' => env('STOCK_MODE', env('APP_BRAND') === 'moonrays' ? 'per_branch' : 'central'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

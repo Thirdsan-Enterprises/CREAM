@@ -86,7 +86,7 @@ class StockMovementController extends Controller
 
         $item = Item::findOrFail($data['item_id']);
         $store = Store::findOrFail($storeId);
-        if (! $store->is_main && ! $item->is_drink) {
+        if (! Store::stockPerBranch() && ! $store->is_main && ! $item->is_drink) {
             throw ValidationException::withMessages([
                 'store_id' => ['Purchases (Stock In) can only be recorded at the main store.'],
             ]);
