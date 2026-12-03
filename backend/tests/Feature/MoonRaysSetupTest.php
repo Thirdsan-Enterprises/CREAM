@@ -70,4 +70,29 @@ class MoonRaysSetupTest extends TestCase
         $me = $this->actingAs($owner)->getJson('/api/auth/me')->assertOk();
         $me->assertJsonPath('app.stock_mode', 'per_branch')->assertJsonPath('app.brand', 'moonrays');
     }
+
+    public function test_a_sample_menu_bar_room_service_and_rooms_are_ready(): void
+    {
+        config(['app.brand' => 'moonrays', 'app.stock_mode' => 'per_branch']);
+        $this->seed(DatabaseSeeder::class);
+        $this->artisan('moonrays:load-sample')->assertSuccessful(); // again: nothing doubles
+        $menu = fn (string $code) => collect($this->actingAs(User::factory()->create([
+            'role' => User::ROLE_CASHIER, 'store_id' => Store::where('code', $code)->value('id'),
+        ]))->getJson('/api/menu')->json())->keyBy('item.name');
+
+        $ntinda = $menu('NTINDA');
+        $this->assertEquals(45000, $ntinda['Uganda Waragi 750ml']['price']);
+        $this->assertEquals(3000, $ntinda['Uganda Waragi (shot)']['price']);
+        $this->assertEquals(5000, $ntinda['Nile Special']['price']);
+        $this->assertFalse($ntinda->has('Room Service Dinner'));
+
+        $kigongi = $menu('KIGONGI');
+        $this->assertTrue($kigongi->has('Room Service Dinner'));
+        $this->assertTrue($kigongi->has('Nile Special'), 'beer everywhere');
+        $this->assertFalse($kigongi->has('Uganda Waragi (shot)'), 'spirits at the bar');
+        $this->assertEquals(20000, $kigongi['Local Buffet']['price']);
+
+        $this->assertSame(11, \App\Models\Room::count());
+        $this->assertSame(1, \App\Models\Item::where('name', 'Local Buffet')->count());
+    }
 }

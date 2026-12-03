@@ -49,6 +49,10 @@ class MoonRaysSeeder extends Seeder
             'is_active' => true,
         ]);
 
+        // A general menu, bar, room service and rooms with SAMPLE prices
+        // until the client confirms theirs.
+        \Illuminate\Support\Facades\Artisan::call('moonrays:load-sample');
+
         // A plate price must exist; the real prices come with the menu.
         if (! PlatePrice::query()->exists()) {
             PlatePrice::create([

@@ -74,9 +74,12 @@ class MenuController extends Controller
         return match ($heading) {
             'lunch' => 0,
             'breakfast' => 1,
-            'drinks' => 2,
-            'packing' => 4,
-            default => 3,
+            'snacks' => 2,
+            'drinks' => 3,
+            'bar' => 4,
+            'room service' => 5,
+            'packing' => 7,
+            default => 6,
         };
     }
 
