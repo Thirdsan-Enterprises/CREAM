@@ -521,9 +521,33 @@ class _MenuPane extends StatelessWidget {
   /// Opens the bar's tabs; null where the branch has no bar.
   final VoidCallback? onTabs;
 
+  Widget _paneButton(
+    IconData icon,
+    String label,
+    VoidCallback onPressed,
+    bool compact,
+  ) => Padding(
+    padding: const EdgeInsets.only(left: 8),
+    child: compact
+        ? IconButton.filledTonal(
+            tooltip: label,
+            onPressed: onPressed,
+            icon: Icon(icon),
+          )
+        : FilledButton.tonalIcon(
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: Text(label),
+          ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final compact =
+        onTabs != null &&
+        onPlates != null &&
+        MediaQuery.sizeOf(context).width < 600;
     return Column(
       children: [
         Padding(
@@ -531,22 +555,11 @@ class _MenuPane extends StatelessWidget {
           child: Row(
             children: [
               Expanded(child: _searchField()),
-              if (onTabs != null) ...[
-                const SizedBox(width: 8),
-                FilledButton.tonalIcon(
-                  onPressed: onTabs,
-                  icon: const Icon(Icons.local_bar),
-                  label: const Text('Tabs'),
-                ),
-              ],
-              if (onPlates != null) ...[
-                const SizedBox(width: 8),
-                FilledButton.tonalIcon(
-                  onPressed: onPlates,
-                  icon: const Icon(Icons.restaurant),
-                  label: const Text('Plates'),
-                ),
-              ],
+              // Both buttons on a phone: icons only, so search keeps room.
+              if (onTabs != null)
+                _paneButton(Icons.local_bar, 'Tabs', onTabs!, compact),
+              if (onPlates != null)
+                _paneButton(Icons.restaurant, 'Plates', onPlates!, compact),
             ],
           ),
         ),
