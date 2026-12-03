@@ -11,6 +11,10 @@ on:
       - 'mobile/**'
   workflow_dispatch:
     inputs:
+      brand:
+        description: 'Which client: cream or moonrays'
+        required: false
+        default: 'cream'
       api_url:
         description: 'Server the app talks to (ends in /api)'
         required: false
@@ -70,11 +74,13 @@ jobs:
       - name: Build release APK (per-ABI, smaller than a fat debug build)
         run: |
           flutter build apk --release --split-per-abi \
+            --flavor ${{ github.event.inputs.brand || 'cream' }} \
+            --dart-define=BRAND=${{ github.event.inputs.brand || 'cream' }} \
             --dart-define=API_BASE_URL=${{ github.event.inputs.api_url || 'https://cream.ambozygraphics.com/api' }}
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cream-pos-release-apk${{ steps.keystore.outputs.signed == 'true' && '' || '-unsigned' }}
+          name: ${{ github.event.inputs.brand || 'cream' }}-pos-release-apk${{ steps.keystore.outputs.signed == 'true' && '' || '-unsigned' }}
           path: mobile/build/app/outputs/flutter-apk/app-*-release.apk
           retention-days: 14

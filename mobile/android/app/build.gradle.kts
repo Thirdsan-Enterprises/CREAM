@@ -33,6 +33,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // One app per client (BRAND): its own id, name and icon, so a phone can
+    // have both. Build with: flutter build apk --flavor moonrays
+    //   --dart-define=BRAND=moonrays   (Cream: --flavor cream, as before).
+    flavorDimensions += "brand"
+    productFlavors {
+        create("cream") {
+            dimension = "brand"
+            applicationId = "ug.co.cream.cream_pos"
+            resValue("string", "app_name", "Cream POS")
+        }
+        create("moonrays") {
+            dimension = "brand"
+            applicationId = "ug.co.moonrays.pos"
+            resValue("string", "app_name", "Moon Rays POS")
+        }
+    }
+
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {

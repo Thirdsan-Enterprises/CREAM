@@ -4,14 +4,15 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import '../../core/api/repositories/operations_repository.dart';
 import 'bt_printer.dart';
 import 'receipt_escpos.dart';
+import '../../core/brand.dart';
 
 String? _connectedTo;
 
 Future<void> _ready() async {
   if (!await PrintBluetoothThermal.isPermissionBluetoothGranted) {
-    throw const PrinterProblem(
-      'Allow Cream to use "Nearby devices" (Bluetooth) when the phone asks, '
-      'or in Settings > Apps > Cream > Permissions.',
+    throw PrinterProblem(
+      'Allow this app to use "Nearby devices" (Bluetooth) when the phone '
+      'asks, or in Settings > Apps > ${Brand.current.appName} > Permissions.',
     );
   }
   if (!await PrintBluetoothThermal.bluetoothEnabled) {

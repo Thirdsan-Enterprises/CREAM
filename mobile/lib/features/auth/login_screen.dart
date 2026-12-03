@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/constants.dart';
 import '../../core/theme/app_theme.dart';
 import 'connection_check.dart';
+import '../../core/brand.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -177,26 +178,31 @@ class _Brandmark extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.gold, width: 1.5),
           ),
-          child: const Icon(
-            Icons.restaurant_menu,
-            color: AppColors.gold,
-            size: 38,
-          ),
+          clipBehavior: Clip.antiAlias,
+          child: isMoonRays
+              ? Image.asset(Brand.current.iconAsset, fit: BoxFit.cover)
+              : const Icon(
+                  Icons.restaurant_menu,
+                  color: AppColors.gold,
+                  size: 38,
+                ),
         ),
         const SizedBox(height: 12),
-        Text(
-          'CSC',
-          style: TextStyle(
-            color: AppColors.gold,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 4,
-            fontSize: 14,
+        if (Brand.current.monogram.isNotEmpty)
+          Text(
+            Brand.current.monogram,
+            style: TextStyle(
+              color: AppColors.gold,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 4,
+              fontSize: 14,
+            ),
           ),
-        ),
         const SizedBox(height: 20),
-        const Text(
-          'CREAM',
-          style: TextStyle(
+        Text(
+          Brand.current.shortName,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
             color: AppColors.cream,
             fontWeight: FontWeight.w700,
             fontSize: 32,
@@ -205,7 +211,7 @@ class _Brandmark extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'we serve beyond your desire',
+          Brand.current.tagline,
           style: TextStyle(
             color: AppColors.creamDark,
             fontStyle: FontStyle.italic,
@@ -248,7 +254,7 @@ class _ConnectionCheckSheetState extends State<_ConnectionCheckSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Take a photo of this screen and send it to Thirdsan.',
+              'Take a photo of this screen and send it to Thirdsan Enterprises.',
               style: TextStyle(
                 color: AppColors.creamDark.withValues(alpha: 0.8),
               ),

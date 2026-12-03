@@ -185,7 +185,7 @@ void main() {
     expect(_by(results, 'Sign-in address').ok, isFalse);
     expect(
       _by(results, 'Sign-in address').detail,
-      contains('not from the Cream server'),
+      contains('not from the Cream POS server'),
     );
   });
 

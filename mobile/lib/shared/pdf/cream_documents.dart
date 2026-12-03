@@ -8,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../core/api/repositories/branch_reports_repository.dart';
 import '../../core/api/repositories/operations_repository.dart';
 import '../models/stock_transfer.dart';
+import '../../core/brand.dart';
 
 /// Text is kept to plain Latin characters: the built-in PDF font has no
 /// arrows or long dashes.
@@ -33,7 +34,7 @@ String _qty(num value) =>
 
 Future<pw.MemoryImage?> _logo() async {
   try {
-    final data = await rootBundle.load('assets/branding/app_icon_master.png');
+    final data = await rootBundle.load(Brand.current.iconAsset);
     return pw.MemoryImage(data.buffer.asUint8List());
   } catch (_) {
     return null; // A document without the mark is still a document.
@@ -55,7 +56,7 @@ pw.Widget _header(pw.MemoryImage? logo, String title, String subtitle) {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
-                'CREAM RESTAURANT & CATERING SERVICES',
+                Brand.current.fullName.toUpperCase(),
                 style: pw.TextStyle(
                   color: _gold,
                   fontSize: 11,
@@ -64,7 +65,7 @@ pw.Widget _header(pw.MemoryImage? logo, String title, String subtitle) {
                 ),
               ),
               pw.Text(
-                'we serve beyond your desire',
+                Brand.current.tagline,
                 style: pw.TextStyle(
                   color: _cream,
                   fontSize: 8,
@@ -207,7 +208,7 @@ Future<Uint8List> transferReceiptPdf(
   final logo = await _logo();
   final doc = pw.Document(
     title: 'Transfer receipt #${transfer.id}',
-    author: 'Cream Restaurant & Catering Services',
+    author: Brand.current.fullName,
   );
 
   final received = transfer.isReceived;
@@ -333,7 +334,7 @@ Future<Uint8List> branchReportPdf(
   final t = data.totals;
   final doc = pw.Document(
     title: '${data.storeName} performance, $periodLabel',
-    author: 'Cream Restaurant & Catering Services',
+    author: Brand.current.fullName,
   );
 
   final change = t.changePct == null
@@ -536,7 +537,7 @@ Future<Uint8List> dayReportPdf(
   final who = day.branchWide ? day.storeName : day.personName;
   final doc = pw.Document(
     title: '$who, ${_date.format(day.date)}',
-    author: 'Cream Restaurant & Catering Services',
+    author: Brand.current.fullName,
   );
   const payLabels = {
     'cash': 'Cash',
@@ -685,7 +686,7 @@ Future<Uint8List> receiptPdf(Receipt r, {double? cashReceived}) async {
   final logo = await _logo();
   final doc = pw.Document(
     title: 'Receipt #${r.number}',
-    author: 'Cream Restaurant & Catering Services',
+    author: Brand.current.fullName,
   );
   const payLabels = {
     'cash': 'Cash',
@@ -734,12 +735,12 @@ Future<Uint8List> receiptPdf(Receipt r, {double? cashReceived}) async {
             ),
           pw.SizedBox(height: 4),
           pw.Text(
-            'CREAM RESTAURANT & CATERING',
+            Brand.current.receiptTitle,
             textAlign: pw.TextAlign.center,
             style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
           ),
           pw.Text(
-            'we serve beyond your desire',
+            Brand.current.tagline,
             textAlign: pw.TextAlign.center,
             style: pw.TextStyle(fontSize: 7, fontStyle: pw.FontStyle.italic),
           ),

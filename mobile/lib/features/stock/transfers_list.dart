@@ -9,6 +9,7 @@ import '../../shared/formatters/date_formatter.dart';
 import '../../shared/models/stock_transfer.dart';
 import '../../shared/pdf/cream_documents.dart';
 import '../../shared/pdf/share_pdf.dart';
+import '../../core/brand.dart';
 
 const _statusLabels = {
   'dispatched': 'On the way',
@@ -28,12 +29,13 @@ Future<void> offerTransferReceipt(
   WidgetRef ref,
   StockTransfer transfer,
 ) {
-  final printedBy = ref.read(authSessionProvider).user?.name ?? 'Cream POS';
+  final printedBy =
+      ref.read(authSessionProvider).user?.name ?? Brand.current.appName;
   return offerPdf(
     context,
     title: 'Transfer receipt #${transfer.id}',
     filename:
-        'cream-transfer-${transfer.id}-${transfer.toStoreName.toLowerCase().replaceAll(' ', '-')}.pdf',
+        '${Brand.current.filePrefix}-transfer-${transfer.id}-${transfer.toStoreName.toLowerCase().replaceAll(' ', '-')}.pdf',
     build: () => transferReceiptPdf(transfer, printedBy: printedBy),
   );
 }

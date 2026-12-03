@@ -15,6 +15,7 @@ import '../sales/back_office_sales_screen.dart';
 import '../settings/settings_screen.dart';
 import '../stock/stocking_screen.dart';
 import 'dashboard_screen.dart';
+import '../../core/brand.dart';
 
 const _sections = [
   ('Branches', Icons.storefront_outlined, BranchesScreen()),
@@ -75,9 +76,12 @@ class _BackOfficeHomeScreenState extends ConsumerState<BackOfficeHomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  const Text(
-                    'CREAM',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 24),
+                  Text(
+                    Brand.current.shortName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 24,
+                    ),
                   ),
                   Text(user?.name ?? ''),
                 ],

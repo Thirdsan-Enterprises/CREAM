@@ -2,6 +2,7 @@ import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/repositories/operations_repository.dart';
+import '../../core/brand.dart';
 
 final _money = NumberFormat('#,##0', 'en_US');
 final _when = DateFormat('d MMM yyyy, h:mm a');
@@ -50,7 +51,7 @@ List<int> receiptEscPos(Receipt r, Generator g, {double? cashReceived}) {
   const center = PosStyles(align: PosAlign.center);
   out.addAll(g.reset());
   line(
-    'CREAM',
+    Brand.current.shortName,
     styles: const PosStyles(
       align: PosAlign.center,
       bold: true,
@@ -58,8 +59,9 @@ List<int> receiptEscPos(Receipt r, Generator g, {double? cashReceived}) {
       width: PosTextSize.size2,
     ),
   );
-  line('Restaurant & Catering Services', styles: center);
-  line('we serve beyond your desire', styles: center);
+  if (!isMoonRays) line('Restaurant & Catering Services', styles: center);
+  if (isMoonRays) line('Hotel & Restaurants', styles: center);
+  line(Brand.current.tagline, styles: center);
   line(
     r.storeName,
     styles: const PosStyles(align: PosAlign.center, bold: true),

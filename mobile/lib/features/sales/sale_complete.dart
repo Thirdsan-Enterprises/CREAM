@@ -8,6 +8,7 @@ import '../../shared/pdf/cream_documents.dart';
 import '../../shared/pdf/share_pdf.dart';
 import '../../shared/printing/bt_printer.dart';
 import '../../shared/printing/printer_picker.dart';
+import '../../core/brand.dart';
 
 /// After a sale: the amount, the change to give, any account warning, and
 /// the receipt to print or send. One tap starts the next sale.
@@ -130,7 +131,7 @@ Future<void> offerReceipt(
   Future<void> asPdf() => offerPdf(
     context,
     title: 'Receipt #$saleId',
-    filename: 'cream-receipt-$saleId.pdf',
+    filename: '${Brand.current.filePrefix}-receipt-$saleId.pdf',
     build: () async {
       final receipt = await ref
           .read(operationsRepositoryProvider)

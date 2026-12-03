@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/formatters/currency_formatter.dart';
 import 'branch_widgets.dart';
+import '../../core/brand.dart';
 
 /// Everything about one branch for a period: takings and trend, when it
 /// sells, how customers pay, who is selling, which drinks move, what stock
@@ -53,13 +54,13 @@ class _BranchDetailScreenState extends ConsumerState<BranchDetailScreen> {
                       context,
                       title: '${widget.storeName} report, ${_range.label}',
                       filename:
-                          'cream-${widget.storeName.toLowerCase().replaceAll(' ', '-')}-${_range.name}.pdf',
+                          '${Brand.current.filePrefix}-${widget.storeName.toLowerCase().replaceAll(' ', '-')}-${_range.name}.pdf',
                       build: () => branchReportPdf(
                         detail.value!,
                         range: _range,
                         printedBy:
                             ref.read(authSessionProvider).user?.name ??
-                            'Cream POS',
+                            Brand.current.appName,
                       ),
                     ),
             ),

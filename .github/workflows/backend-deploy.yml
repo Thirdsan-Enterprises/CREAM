@@ -44,7 +44,7 @@ jobs:
         run: |
           flutter pub get
           flutter build web --release --base-href /app/ \
-            --dart-define=API_BASE_URL=/api
+            --dart-define=BRAND=cream --dart-define=API_BASE_URL=/api
           rm -rf ../backend/public/app
           cp -r build/web ../backend/public/app
 

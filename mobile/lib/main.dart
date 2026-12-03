@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/brand.dart';
 
 void main() {
   runApp(const ProviderScope(child: CreamPosApp()));
@@ -16,7 +17,7 @@ class CreamPosApp extends ConsumerWidget {
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
-      title: 'Cream POS',
+      title: Brand.current.appName,
       theme: AppTheme.outletTerminal(),
       darkTheme: AppTheme.backOffice(),
       routerConfig: router,

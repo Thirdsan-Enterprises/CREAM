@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/constants.dart';
+import '../../core/brand.dart';
 
 /// One line of the "Check this phone" report.
 class CheckResult {
@@ -87,7 +88,7 @@ Future<List<CheckResult>> runConnectionChecks({
         ok
             ? 'Answers correctly'
             : 'Unexpected answer: HTTP ${r.statusCode}'
-                  '${isJson ? '' : ', not from the Cream server (a firewall, VPN or Wi-Fi page?)'}',
+                  '${isJson ? '' : ', not from the ${Brand.current.appName} server (a firewall, VPN or Wi-Fi page?)'}',
       ),
     );
   } catch (e) {
@@ -116,7 +117,7 @@ Future<CheckResult> _storageCheck(FlutterSecureStorage storage) async {
     return CheckResult(
       'Phone storage',
       false,
-      'Failed (${e.runtimeType}). The app works around this, but tell Thirdsan.',
+      'Failed (${e.runtimeType}). The app works around this, but tell Thirdsan Enterprises.',
     );
   }
 }

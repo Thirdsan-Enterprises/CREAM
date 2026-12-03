@@ -13,6 +13,7 @@ import '../../shared/pdf/cream_documents.dart';
 import '../../shared/pdf/share_pdf.dart';
 import '../../shared/widgets/reason_dialog.dart';
 import '../../shared/widgets/sale_detail_sheet.dart';
+import '../../core/brand.dart';
 
 const _paymentLabels = {
   'cash': 'Cash',
@@ -158,7 +159,7 @@ class _MyDayScreenState extends ConsumerState<MyDayScreen> {
                             ? '${day.storeName}, today'
                             : '${day.personName}, today',
                         filename:
-                            'cream-day-${day.date.toIso8601String().split('T').first}-'
+                            '${Brand.current.filePrefix}-day-${day.date.toIso8601String().split('T').first}-'
                             '${(_branch ? day.storeName : day.personName).toLowerCase().replaceAll(' ', '-')}.pdf',
                         build: () =>
                             dayReportPdf(day, printedBy: me?.name ?? ''),
