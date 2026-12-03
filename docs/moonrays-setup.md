@@ -12,7 +12,7 @@ sales, stock and customers are separate.
 | Look | Moon Rays name, icon and night-blue and gold colours |
 | Hotel (Kigongi) | Rooms and rates, bookings and walk-ins, folios, check-in and check-out, meals charged to the room |
 | Bar (Ntinda) | Open tabs, spirits by the bottle and by the shot from one stock |
-| Everything else | The same Sell screen, stock, procurement, accounts and LPOs, reports, receipts and Bluetooth printing as Cream |
+| Everything else | The same Sell screen, stock, accounts and LPOs, reports, receipts and Bluetooth printing as Cream |
 
 **Every branch buys and keeps its own stock** (`STOCK_MODE=per_branch`, the
 default on a Moon Rays server): there is no main store and nothing is sent
