@@ -36,6 +36,10 @@ android {
     // One app per client (BRAND): its own id, name and icon, so a phone can
     // have both. Build with: flutter build apk --flavor moonrays
     //   --dart-define=BRAND=moonrays   (Cream: --flavor cream, as before).
+    // The app name per brand comes from resValue (off by default in AGP 9).
+    buildFeatures {
+        resValues = true
+    }
     flavorDimensions += "brand"
     productFlavors {
         create("cream") {
