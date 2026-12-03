@@ -25,7 +25,8 @@ class StockMovement extends Model
     protected function casts(): array
     {
         return [
-            'qty' => 'decimal:2',
+            // Four places: a shot is a small fraction of a bottle.
+            'qty' => 'decimal:4',
             'occurred_at' => 'datetime',
         ];
     }

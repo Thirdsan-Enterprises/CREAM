@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\CustomerStanding;
 use App\Services\LedgerService;
 use App\Services\PricingService;
+use App\Services\SaleLines;
 use App\Services\StockService;
 use App\Support\StoreScope;
 use Illuminate\Http\Request;
@@ -28,6 +29,7 @@ class SaleController extends Controller
         private readonly PricingService $pricingService,
         private readonly LedgerService $ledgerService,
         private readonly StockService $stockService,
+        private readonly SaleLines $lines,
     ) {}
 
     public function index(Request $request)
@@ -84,12 +86,7 @@ class SaleController extends Controller
         // A customer can buy a drink or an egg without a plate. The Sell
         // screen sends "0 plates" in that case, so lines with nothing on them
         // are dropped rather than refused.
-        $data['lines'] = array_values(array_filter($data['lines'], fn ($line) => (float) $line['qty'] > 0));
-        if ($data['lines'] === []) {
-            throw ValidationException::withMessages([
-                'lines' => ['Add at least one plate or item to the sale.'],
-            ]);
-        }
+        $data['lines'] = SaleLines::nonEmpty($data['lines']);
 
         $storeId = StoreScope::resolveRequired($user, $data['store_id'] ?? null);
         StoreScope::assertAccess($user, $storeId);
@@ -100,90 +97,14 @@ class SaleController extends Controller
             ]);
         }
 
-        $customer = null;
-        $lpo = null;
-        if (in_array($data['payment_method'], [Sale::PAYMENT_ACCOUNT, Sale::PAYMENT_LPO], true)) {
-            $customer = Customer::findOrFail($data['customer_id']);
-            if ($customer->store_id !== null && $customer->store_id !== $storeId) {
-                $home = $customer->store?->name ?? 'another branch';
-                throw ValidationException::withMessages([
-                    'customer_id' => ["{$customer->name} is a customer of {$home}. Charge their account at {$home}, or ask the owner to move it."],
-                ]);
-            }
-            if (! $customer->is_active) {
-                throw ValidationException::withMessages([
-                    'customer_id' => ["{$customer->name}'s account is closed."],
-                ]);
-            }
-            // LPO customers are charged by LPO, and only they are.
-            if ($customer->account_type === Customer::TYPE_LPO) {
-                $data['payment_method'] = Sale::PAYMENT_LPO;
-                $lpo = $customer->currentLpo() ?? throw ValidationException::withMessages([
-                    'customer_id' => ["{$customer->name} has no LPO yet. Record the LPO on their account first."],
-                ]);
-            } elseif ($data['payment_method'] === Sale::PAYMENT_LPO) {
-                throw ValidationException::withMessages([
-                    'customer_id' => ["{$customer->name} is not an LPO account. Choose Account to charge them."],
-                ]);
-            }
-        }
+        [$customer, $lpo, $method] = $this->lines->payer($data['payment_method'], $data['customer_id'] ?? null, $storeId);
 
-        $sale = DB::transaction(function () use ($data, $storeId, $user, $customer, $discount, $lpo) {
-            $this->assertItemsInStock($data['lines'], $storeId);
-
-            $lineInputs = [];
-            $total = 0;
-
-            foreach ($data['lines'] as $line) {
-                if ($line['item_type'] === SaleItem::TYPE_PLATE) {
-                    $unitPrice = $this->pricingService->currentPlatePrice($storeId);
-                    $itemId = null;
-                    $item = null;
-                } else {
-                    $item = Item::findOrFail($line['item_id']);
-                    if (! $item->is_sellable && ! $item->is_drink) {
-                        throw ValidationException::withMessages([
-                            'lines' => ["{$item->name} is not on the menu."],
-                        ]);
-                    }
-                    $offMenu = ItemStoreSetting::where('item_id', $item->id)->where('store_id', $storeId)
-                        ->where('on_menu', false)->exists();
-                    if ($offMenu) {
-                        $branch = Store::find($storeId)?->name;
-                        throw ValidationException::withMessages([
-                            'lines' => ["{$item->name} is not on the menu at {$branch}."],
-                        ]);
-                    }
-                    $unitPrice = $this->pricingService->currentItemPrice($item->id, $storeId);
-                    if ($unitPrice === null) {
-                        throw ValidationException::withMessages([
-                            'lines' => ["No price is set for {$item->name}."],
-                        ]);
-                    }
-                    $itemId = $item->id;
-                }
-
-                $lineTotal = round($unitPrice * $line['qty'], 2);
-                $total += $lineTotal;
-
-                $lineInputs[] = [
-                    // A lunch (Beef, Fish...) is a plate: it counts in plates
-                    // sold and plate revenue, and names the dish.
-                    'item_type' => $line['item_type'] === SaleItem::TYPE_PLATE || self::isLunch($item ?? null)
-                        ? SaleItem::TYPE_PLATE
-                        : ($item->is_drink ? SaleItem::TYPE_DRINK : SaleItem::TYPE_ITEM),
-                    'tracks_stock' => $line['item_type'] !== SaleItem::TYPE_PLATE && $item->tracks_stock,
-                    'item_id' => $itemId,
-                    'qty' => $line['qty'],
-                    'unit_price' => $unitPrice,
-                    'line_total' => $lineTotal,
-                ];
-            }
-
+        $sale = DB::transaction(function () use ($data, $storeId, $user, $customer, $discount, $lpo, $method) {
+            $this->lines->assertInStock($data['lines'], $storeId);
+            [$priced, $total] = $this->lines->price($data['lines'], $storeId);
             if ($lpo) {
-                $this->assertLpoCovers($lpo, $lineInputs);
+                $this->lines->assertLpoCovers($lpo, $priced);
             }
-
             if ($discount >= $total) {
                 throw ValidationException::withMessages(['discount' => ['The discount must be less than the sale ('.number_format($total).').']]);
             }
@@ -191,7 +112,7 @@ class SaleController extends Controller
             $sale = Sale::create([
                 'store_id' => $storeId,
                 'sold_by' => $user->id,
-                'payment_method' => $data['payment_method'],
+                'payment_method' => $method,
                 'customer_id' => $customer?->id,
                 'customer_lpo_id' => $lpo?->id,
                 'total' => $total - $discount,
@@ -199,24 +120,10 @@ class SaleController extends Controller
                 'discount_note' => $discount > 0 ? trim($data['discount_note']) : null,
                 'sold_at' => now(),
             ]);
-
-            foreach ($lineInputs as $lineInput) {
-                $tracksStock = $lineInput['tracks_stock'];
-                unset($lineInput['tracks_stock']);
-                $sale->items()->create($lineInput);
-
-                if ($tracksStock) {
-                    StockMovement::create([
-                        'item_id' => $lineInput['item_id'],
-                        'store_id' => $storeId,
-                        'type' => StockMovement::TYPE_CONSUMPTION,
-                        'qty' => -abs($lineInput['qty']),
-                        'note' => 'Sale #'.$sale->id,
-                        'user_id' => $user->id,
-                        'occurred_at' => now(),
-                    ]);
-                }
+            foreach ($priced as $line) {
+                $sale->items()->create($line);
             }
+            $this->lines->consume($priced, $storeId, $user->id, 'Sale #'.$sale->id);
 
             if ($customer) {
                 // What the customer pays: after any discount.
@@ -237,43 +144,6 @@ class SaleController extends Controller
     }
 
     /** Dishes under the Lunch heading are plates. */
-    /**
-     * An LPO pays only for what it covers (lunch, breakfast, drinks) and
-     * for no more lunch plates than it includes. Packing for takeaway is
-     * always allowed.
-     */
-    private function assertLpoCovers(\App\Models\CustomerLpo $lpo, array $lines): void
-    {
-        $label = 'LPO '.($lpo->number ?: '#'.$lpo->id);
-        $plates = 0;
-        foreach ($lines as $line) {
-            $item = $line['item_id'] ? Item::find($line['item_id']) : null;
-            $heading = $line['item_type'] === SaleItem::TYPE_PLATE
-                ? 'Lunch'
-                : ($item->sell_category ?: ($item->is_drink ? 'Drinks' : 'Other'));
-            if ($line['item_type'] === SaleItem::TYPE_PLATE) {
-                $plates += $line['qty'];
-            }
-            if (strcasecmp($heading, 'Packing') === 0 || $lpo->covers($heading)) {
-                continue;
-            }
-            $what = $item?->name ?? 'Plate';
-            throw ValidationException::withMessages(['lines' => [
-                "{$label} does not cover {$heading} ({$what}). Take payment for it separately.",
-            ]]);
-        }
-        if ($lpo->plates !== null && $plates > 0) {
-            $left = $lpo->plates - $lpo->platesUsed();
-            if ($plates > $left) {
-                throw ValidationException::withMessages(['lines' => [
-                    $left <= 0
-                        ? "{$label} has no plates left (all {$lpo->plates} used)."
-                        : "{$label} has only {$left} plates left: cannot charge {$plates}.",
-                ]]);
-            }
-        }
-    }
-
     public static function isLunch(?Item $item): bool
     {
         return $item !== null && strcasecmp((string) $item->sell_category, 'Lunch') === 0;
@@ -371,65 +241,6 @@ class SaleController extends Controller
         });
 
         return response()->json($sale->fresh()->load(['items.item', 'voidedBy:id,name']));
-    }
-
-    /**
-     * An item that tracks stock (every drink, an egg) can only be sold if
-     * the branch has it. The branch's stock balance is the single record of
-     * what is on the shelf, so a sale that would take it below zero is
-     * refused with a message that says what to do. An item may be on
-     * several lines, so they are added up first. Items made to order from
-     * other stock (a cup of tea) do not track stock and are never limited.
-     */
-    private function assertItemsInStock(array $lines, int $storeId): void
-    {
-        $wanted = [];
-        foreach ($lines as $line) {
-            if ($line['item_type'] !== SaleItem::TYPE_PLATE) {
-                $wanted[$line['item_id']] = ($wanted[$line['item_id']] ?? 0) + (float) $line['qty'];
-            }
-        }
-        $items = Item::whereIn('id', array_keys($wanted))->get();
-        // Kitchen stock (rice, oil) is not sold over the counter: say so
-        // before talking about how much of it is left.
-        foreach ($items as $item) {
-            if (! $item->is_sellable && ! $item->is_drink) {
-                throw ValidationException::withMessages([
-                    'lines' => ["{$item->name} is not on the menu."],
-                ]);
-            }
-            $offMenu = ItemStoreSetting::where('item_id', $item->id)->where('store_id', $storeId)
-                ->where('on_menu', false)->exists();
-            if ($offMenu) {
-                $branch = Store::find($storeId)?->name;
-                throw ValidationException::withMessages([
-                    'lines' => ["{$item->name} is not on the menu at {$branch}."],
-                ]);
-            }
-        }
-        $tracked = $items->where('tracks_stock', true)->pluck('id')->all();
-        $wanted = array_intersect_key($wanted, array_flip($tracked));
-
-        foreach ($wanted as $itemId => $qty) {
-            // Serialise sales of the same drink at the same branch, so two
-            // cashiers cannot both sell the last bottle.
-            ItemStoreSetting::query()
-                ->where('item_id', $itemId)->where('store_id', $storeId)
-                ->lockForUpdate()->first();
-
-            $available = $this->stockService->balance($itemId, $storeId);
-            if ($qty > $available) {
-                $item = Item::find($itemId);
-                $left = max($available, 0);
-                $branch = Store::find($storeId)?->name;
-                $message = $item?->daily_stock
-                    ? ($left <= 0
-                        ? "No {$item->name} plates left today at {$branch}. Add today's plates first."
-                        : "Only {$left} {$item->name} plates left today at {$branch}: cannot sell {$qty}.")
-                    : "Only {$left} {$item?->name} in stock at {$branch}: cannot sell {$qty}. Record the purchase first.";
-                throw ValidationException::withMessages(['lines' => [$message]]);
-            }
-        }
     }
 
     public function summary(Request $request)

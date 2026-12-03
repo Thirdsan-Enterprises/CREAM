@@ -44,16 +44,26 @@ class MenuController extends Controller
             ->sortBy(fn (Item $item) => [self::headingOrder($item), $item->name])
             ->values();
 
-        return $items->map(fn (Item $item) => [
-            'item' => $item,
-            'category' => $item->sell_category ?? ($item->is_drink ? 'Drinks' : 'Other'),
-            'price' => $this->pricingService->currentItemPrice($item->id, $storeId),
-            'tracks_stock' => (bool) $item->tracks_stock,
-            'daily_stock' => (bool) $item->daily_stock,
-            'balance' => $storeId && $item->tracks_stock
-                ? $this->stockService->balance($item->id, $storeId)
-                : null,
-        ])->values();
+        return $items->map(function (Item $item) use ($storeId) {
+            // A shot counts what is left in the bottles: 2.4 bottles of
+            // 25 shots is 60 shots.
+            $isShot = $item->portion_of_item_id && $item->portions_per_unit;
+            $balance = null;
+            if ($storeId && $isShot) {
+                $balance = floor($this->stockService->balance($item->portion_of_item_id, $storeId) * $item->portions_per_unit + 0.0001);
+            } elseif ($storeId && $item->tracks_stock) {
+                $balance = $this->stockService->balance($item->id, $storeId);
+            }
+
+            return [
+                'item' => $item,
+                'category' => $item->sell_category ?? ($item->is_drink ? 'Drinks' : 'Other'),
+                'price' => $this->pricingService->currentItemPrice($item->id, $storeId),
+                'tracks_stock' => (bool) $item->tracks_stock || $isShot,
+                'daily_stock' => (bool) $item->daily_stock,
+                'balance' => $balance,
+            ];
+        })->values();
     }
 
     /** Lunch first, then breakfast, drinks, and any other headings. */
@@ -102,6 +112,11 @@ class MenuController extends Controller
             'safety_stock' => ['nullable', 'numeric', 'min:0'],
             'branches' => ['nullable', 'array'],
             'branches.*' => ['integer', 'exists:stores,id'],
+            // A shot: sold from another item's stock (the bottle).
+            'portion_of_item_id' => ['nullable', 'exists:items,id', 'required_with:portions_per_unit'],
+            'portions_per_unit' => ['nullable', 'integer', 'min:2', 'max:1000', 'required_with:portion_of_item_id'],
+        ], [
+            'portions_per_unit.required_with' => 'Say how many shots are in one bottle.',
         ]);
 
         $item = DB::transaction(function () use ($data) {
@@ -117,6 +132,13 @@ class MenuController extends Controller
                 'is_drink' => strcasecmp($category, 'Drinks') === 0,
                 'is_active' => true,
             ];
+            if (! empty($data['portion_of_item_id'])) {
+                // The bottle carries the stock; the shot only its price.
+                $attributes['portion_of_item_id'] = $data['portion_of_item_id'];
+                $attributes['portions_per_unit'] = $data['portions_per_unit'];
+                $attributes['tracks_stock'] = false;
+                $attributes['daily_stock'] = false;
+            }
 
             if (! empty($data['item_id'])) {
                 $item = Item::findOrFail($data['item_id']);

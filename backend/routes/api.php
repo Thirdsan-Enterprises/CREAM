@@ -18,6 +18,7 @@ use App\Http\Controllers\PurchaseLedgerController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\TabController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\StockRequestController;
 use App\Http\Controllers\StockTransferController;
@@ -77,6 +78,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('role:'.User::ROLE_ADMIN.','.User::ROLE_STORE_MANAGER.','.User::ROLE_CASHIER)->group(function () {
         Route::post('/sales', [SaleController::class, 'store']);
+        // Bar tabs: rounds now, paid at the end.
+        Route::get('/tabs', [TabController::class, 'index']);
+        Route::post('/tabs', [TabController::class, 'store']);
+        Route::post('/tabs/{tab}/items', [TabController::class, 'addItems']);
+        Route::post('/tabs/{tab}/items/{item}/void', [TabController::class, 'voidItem']);
+        Route::post('/tabs/{tab}/close', [TabController::class, 'close']);
+        Route::post('/tabs/{tab}/cancel', [TabController::class, 'cancel']);
         Route::get('/expenses', [ExpenseController::class, 'index']);
         Route::post('/expenses', [ExpenseController::class, 'store']);
         Route::post('/expenses/{expense}/void', [ExpenseController::class, 'void']);
