@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/api/repositories/customers_repository.dart';
+import '../../core/api/repositories/hotel_repository.dart';
 import '../../core/api/repositories/items_repository.dart';
 import '../../core/api/repositories/sales_repository.dart';
 import '../../core/auth/auth_session.dart';
@@ -19,7 +20,7 @@ import 'sale_complete.dart';
 import 'tabs.dart';
 import 'todays_plates.dart';
 
-const _paymentMethods = ['cash', 'momo', 'airtel', 'account', 'lpo'];
+const _paymentMethods = ['cash', 'momo', 'airtel', 'account', 'lpo', 'room'];
 const _paymentLabels = {
   'cash': 'Cash',
   'momo': 'MoMo',
@@ -27,6 +28,7 @@ const _paymentLabels = {
   'account': 'Account',
   // A one-off sale covered by a purchase order, no running balance.
   'lpo': 'LPO',
+  'room': 'Room',
 };
 
 /// Wide enough to show the order beside the menu (tablets, Fold open).
@@ -38,12 +40,15 @@ const _sidePanelWidth = 840.0;
 class SellScreen extends ConsumerStatefulWidget {
   /// [storeId] is only for the owner, who sells on behalf of a branch.
   /// Staff always sell for their own branch, so they leave it null.
-  const SellScreen({super.key, this.storeId, this.hasBar});
+  const SellScreen({super.key, this.storeId, this.hasBar, this.hasRooms});
 
   final int? storeId;
 
   /// The owner's branch has a bar (tabs); staff read it from their branch.
   final bool? hasBar;
+
+  /// The owner's branch has hotel rooms (charge to a room).
+  final bool? hasRooms;
 
   @override
   ConsumerState<SellScreen> createState() => _SellScreenState();
@@ -175,6 +180,53 @@ class _SellScreenState extends ConsumerState<SellScreen> {
 
   bool get _hasDailyDishes => _items.any((i) => i.isDaily);
 
+  bool get _hasRooms =>
+      widget.hasRooms ??
+      ref.read(authSessionProvider).user?.store?.hasRooms ??
+      false;
+
+  /// Paying by Room: the guests checked in now.
+  Future<void> _pickGuest() async {
+    final rooms = await ref
+        .read(hotelRepositoryProvider)
+        .board(storeId: widget.storeId)
+        .catchError((_) => <RoomState>[]);
+    final guests = [
+      for (final r in rooms)
+        if (r.status == 'occupied' && r.booking != null) r,
+    ];
+    if (!mounted) return;
+    final chosen = await showModalBottomSheet<RoomState>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: guests.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No guest is checked in.'),
+              )
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final r in guests)
+                    ListTile(
+                      leading: CircleAvatar(child: Text(r.number)),
+                      title: Text(r.booking!.guestName),
+                      subtitle: Text('Room ${r.number}'),
+                      onTap: () => Navigator.pop(context, r),
+                    ),
+                ],
+              ),
+      ),
+    );
+    if (chosen != null) {
+      _cart.setBooking(
+        chosen.booking!.id,
+        'Room ${chosen.number} · ${chosen.booking!.guestName}',
+      );
+    }
+  }
+
   bool get _hasBar =>
       widget.hasBar ??
       ref.read(authSessionProvider).user?.store?.hasBar ??
@@ -248,6 +300,10 @@ class _SellScreenState extends ConsumerState<SellScreen> {
 
   /// Rings up the order. Returns true when the sale went through.
   Future<bool> _submit() async {
+    if (_cart.paymentMethod == 'room' && _cart.bookingId == null) {
+      _snack('Choose the guest to charge this to.');
+      return false;
+    }
     if (_cart.chargesCustomer && _cart.customer == null) {
       _snack(
         _cart.paymentMethod == 'lpo'
@@ -273,6 +329,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
             lines: lines,
             discount: _cart.discount,
             discountNote: _cart.discountNote,
+            bookingId: _cart.paymentMethod == 'room' ? _cart.bookingId : null,
           );
       if (!mounted) return true;
 
@@ -343,6 +400,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
           cart: _cart,
           scrollController: scroll,
           onPickCustomer: _pickCustomer,
+          onPickGuest: _hasRooms ? _pickGuest : null,
           onAddToTab: _hasBar
               ? () async {
                   final done = await _addToTab();
@@ -406,6 +464,7 @@ class _SellScreenState extends ConsumerState<SellScreen> {
                   child: OrderPanel(
                     cart: _cart,
                     onPickCustomer: _pickCustomer,
+                    onPickGuest: _hasRooms ? _pickGuest : null,
                     onAddToTab: _hasBar ? _addToTab : null,
                     onSubmit: _submit,
                   ),
@@ -890,6 +949,7 @@ class OrderPanel extends StatelessWidget {
     required this.onSubmit,
     this.scrollController,
     this.onAddToTab,
+    this.onPickGuest,
   });
 
   final PosCart cart;
@@ -898,6 +958,9 @@ class OrderPanel extends StatelessWidget {
 
   /// Puts the order on a bar tab instead of charging it now.
   final Future<void> Function()? onAddToTab;
+
+  /// Chooses the hotel guest for a Room payment; null without rooms.
+  final VoidCallback? onPickGuest;
   final ScrollController? scrollController;
 
   @override
@@ -977,15 +1040,16 @@ class OrderPanel extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         for (final method in _paymentMethods)
-                          ChoiceChip(
-                            label: Text(_paymentLabels[method]!),
-                            selected: cart.paymentMethod == method,
-                            showCheckmark: false,
-                            labelStyle: const TextStyle(
-                              fontWeight: FontWeight.w700,
+                          if (method != 'room' || onPickGuest != null)
+                            ChoiceChip(
+                              label: Text(_paymentLabels[method]!),
+                              selected: cart.paymentMethod == method,
+                              showCheckmark: false,
+                              labelStyle: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                              onSelected: (_) => cart.setPayment(method),
                             ),
-                            onSelected: (_) => cart.setPayment(method),
-                          ),
                       ],
                     ),
                     if (cart.paymentMethod == 'cash') ...[
@@ -995,6 +1059,19 @@ class OrderPanel extends StatelessWidget {
                     if (cart.chargesCustomer) ...[
                       const SizedBox(height: 12),
                       _AccountBox(cart: cart, onPick: onPickCustomer),
+                    ],
+                    if (cart.paymentMethod == 'room' &&
+                        onPickGuest != null) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.hotel),
+                          title: Text(cart.bookingLabel ?? 'Choose the guest'),
+                          subtitle: const Text('Paid at check-out'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: onPickGuest,
+                        ),
+                      ),
                     ],
                   ],
                 ],

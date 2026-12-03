@@ -10,6 +10,7 @@ import '../customers/accounts_screen.dart';
 import '../stock/stock_screen.dart';
 import '../stock/stocking_screen.dart';
 import 'my_day_screen.dart';
+import '../hotel/front_desk_screen.dart';
 import 'sell_screen.dart';
 
 /// One tab of the Outlet Terminal.
@@ -69,6 +70,15 @@ List<_OutletTab> _tabsFor(User? user) {
     MyDayScreen.new,
   );
 
+  // The hotel front desk, at a branch with rooms.
+  final rooms = _OutletTab(
+    'rooms',
+    'Rooms',
+    Icons.hotel_outlined,
+    () => FrontDeskScreen(canManage: user?.role == UserRole.storeManager),
+  );
+  final hotel = user?.store?.hasRooms ?? false;
+
   switch (user?.role) {
     case UserRole.storekeeper:
       // Buys food and sends it to the branches; cannot sell.
@@ -77,6 +87,7 @@ List<_OutletTab> _tabsFor(User? user) {
       // The manager of the main store also does the storekeeper's work.
       return [
         sell,
+        if (hotel) rooms,
         stock,
         if (user?.store?.isMain ?? false) stocking,
         accounts,
@@ -84,7 +95,7 @@ List<_OutletTab> _tabsFor(User? user) {
       ];
     default:
       // A cashier sells from the menu; kitchen stock is not theirs to see.
-      return const [sell, accounts, myDay];
+      return [sell, if (hotel) rooms, accounts, myDay];
   }
 }
 

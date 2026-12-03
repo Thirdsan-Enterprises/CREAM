@@ -74,6 +74,16 @@ class PosCart extends ChangeNotifier {
   /// The branch's packing charge (silver plate), if it has one.
   PosItem? packing;
 
+  /// Paying by Room: the guest's booking and how to show it.
+  int? bookingId;
+  String? bookingLabel;
+
+  void setBooking(int? id, String? label) {
+    bookingId = id;
+    bookingLabel = label;
+    notifyListeners();
+  }
+
   List<CartLine> get lines => _lines.values.toList();
 
   /// The food and drinks, without the packing charge.
@@ -222,6 +232,10 @@ class PosCart extends ChangeNotifier {
 
   void setPayment(String method) {
     paymentMethod = method;
+    if (method != 'room') {
+      bookingId = null;
+      bookingLabel = null;
+    }
     // An LPO is charged to an LPO customer, Account to anyone else.
     final c = customer;
     if (c != null && ((method == 'lpo') != c.isLpo || !chargesCustomer)) {
@@ -251,6 +265,8 @@ class PosCart extends ChangeNotifier {
     discount = 0;
     discountNote = '';
     cashReceived = null;
+    bookingId = null;
+    bookingLabel = null;
     notifyListeners();
   }
 

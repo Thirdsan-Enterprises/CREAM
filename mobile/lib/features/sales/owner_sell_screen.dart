@@ -99,6 +99,10 @@ class _OwnerSellScreenState extends ConsumerState<OwnerSellScreen> {
                               .where((s) => s.id == _storeId)
                               .firstOrNull
                               ?.hasBar,
+                          hasRooms: stores
+                              .where((s) => s.id == _storeId)
+                              .firstOrNull
+                              ?.hasRooms,
                         ),
                 ),
               ],

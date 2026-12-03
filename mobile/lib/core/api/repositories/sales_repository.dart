@@ -16,10 +16,13 @@ class SalesRepository {
     required List<SaleLine> lines,
     double discount = 0,
     String? discountNote,
+    int? bookingId,
   }) {
     return _api.post(
       '/sales',
       data: {
+        // Put on a hotel guest's room.
+        'booking_id': ?bookingId,
         if (discount > 0) 'discount': discount,
         if (discount > 0) 'discount_note': discountNote,
         'payment_method': paymentMethod,

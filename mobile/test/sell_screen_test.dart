@@ -64,6 +64,7 @@ class _FakeSales extends SalesRepository {
     required List<SaleLine> lines,
     double discount = 0,
     String? discountNote,
+    int? bookingId,
   }) async {
     sent = lines;
     method = paymentMethod;
