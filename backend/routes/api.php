@@ -28,7 +28,9 @@ use App\Http\Controllers\UserController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/auth/login', [AuthController::class, 'login']);
+// At most 10 sign-in attempts a minute from one address: stops passwords
+// being guessed by trying many.
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     // Today's plates: every role (procurement sets lunch for each branch).
