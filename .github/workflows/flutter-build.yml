@@ -81,6 +81,7 @@ jobs:
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.event.inputs.brand || 'cream' }}-pos-release-apk${{ steps.keystore.outputs.signed == 'true' && '' || '-unsigned' }}
+          # (An empty string is false in these expressions: test for unsigned.)
+          name: ${{ github.event.inputs.brand || 'cream' }}-pos-release-apk${{ steps.keystore.outputs.signed != 'true' && '-unsigned' || '' }}
           path: mobile/build/app/outputs/flutter-apk/app-*-release.apk
           retention-days: 14
